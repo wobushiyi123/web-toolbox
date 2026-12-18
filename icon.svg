@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#63B5FF"/>
+      <stop offset=".55" stop-color="#1683EC"/>
+      <stop offset="1" stop-color="#0066D6"/>
+    </linearGradient>
+    <radialGradient id="gloss" cx=".5" cy="0" r=".85">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".38"/>
+      <stop offset=".6" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".45"/>
+      <stop offset=".5" stop-color="#FFFFFF" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity=".16"/>
+    </linearGradient>
+    <!-- 四个方块各用一种渐变色：暖黄 / 玫粉 / 薄荷绿 / 紫罗兰 -->
+    <linearGradient id="sq-a" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF4B8"/>
+      <stop offset="1" stop-color="#FF9F0A"/>
+    </linearGradient>
+    <linearGradient id="sq-b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD3DE"/>
+      <stop offset="1" stop-color="#FF375F"/>
+    </linearGradient>
+    <linearGradient id="sq-c" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C8F8D6"/>
+      <stop offset="1" stop-color="#28CD41"/>
+    </linearGradient>
+    <linearGradient id="sq-d" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#DAD7FF"/>
+      <stop offset="1" stop-color="#7D7AFF"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#003C8F" flood-opacity=".35"/>
+    </filter>
+  </defs>
+
+  <!-- 圆角方形底板 -->
+  <rect width="64" height="64" rx="14.5" fill="url(#bg)"/>
+  <!-- 顶部柔光 -->
+  <rect width="64" height="64" rx="14.5" fill="url(#gloss)"/>
+  <!-- 内描边高光 -->
+  <rect x="1" y="1" width="62" height="62" rx="13.6" fill="none" stroke="url(#rim)" stroke-width="1.5"/>
+
+  <!-- 2×2 网格：四格各用一种渐变 -->
+  <g filter="url(#lift)">
+    <rect x="18" y="18" width="12.4" height="12.4" rx="3.4" fill="url(#sq-a)"/>
+    <rect x="33.6" y="18" width="12.4" height="12.4" rx="3.4" fill="url(#sq-b)"/>
+    <rect x="18" y="33.6" width="12.4" height="12.4" rx="3.4" fill="url(#sq-c)"/>
+    <rect x="33.6" y="33.6" width="12.4" height="12.4" rx="3.4" fill="url(#sq-d)"/>
+  </g>
+</svg>

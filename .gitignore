@@ -1,0 +1,6 @@
+# 工作区内部数据与临时文件
+.workbuddy/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

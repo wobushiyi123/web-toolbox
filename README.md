@@ -2,10 +2,10 @@
 
 把收藏夹、知乎回答、虫部落帖子里的链接整理成一个单文件网页工具台：1021 条链接、28 个分类，苹果风格 + 科技白配色，支持浅色/深色主题。
 
-## 预览地址
+## 访问地址
 
-- GitHub Pages：https://wobushiyi123.github.io/web-toolbox/
-- 阿里云：见部署说明
+- GitHub 仓库：https://github.com/wobushiyi123/web-toolbox
+- 阿里云（ECS + Nginx 静态托管）：https://toolbox.wangtiehan.cn/
 
 ## 特性
 
@@ -36,7 +36,7 @@
 
 ```bash
 # 示例：上传到 Nginx 静态目录
-scp index.html root@<服务器IP>:/var/www/toolbox/index.html
+scp index.html root@<服务器IP>:/opt/toolbox/index.html
 ```
 
 Nginx 站点配置：
@@ -45,7 +45,7 @@ Nginx 站点配置：
 server {
     listen 80;
     server_name _;
-    root /var/www/toolbox;
+    root /opt/toolbox;
     index index.html;
     location / {
         try_files $uri $uri/ /index.html;

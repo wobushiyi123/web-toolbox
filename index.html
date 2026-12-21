@@ -658,7 +658,7 @@
   'use strict';
 
   var ALL = '全部';
-  var ITEMS_KEY = 'toolbox:items:v9';
+  var ITEMS_KEY = 'toolbox:items:v10';
   var THEME_KEY = 'toolbox:theme:v1';
   var USAGE_KEY = 'toolbox:usage:v1';
   /* 侧栏分类的显示顺序（不在表里的分类排在最后） */
@@ -1695,7 +1695,8 @@
     ["我的煤炭网 RSS 订阅", "https://www.mycoal.cn/feed/", "煤炭行业 RSS 列表页", "RSS 订阅源"],
     ["C114 通信网 RSS 订阅", "http://www.c114.com.cn/rss/", "C114 各栏目 RSS 列表页", "RSS 订阅源"],
     ["科学网 RSS 订阅", "https://www.sciencenet.cn/RSS.aspx", "科学网 RSS 列表页", "RSS 订阅源"],
-    ["NewsBytes 商业新闻", "https://www.newsbytesapp.com/news/business", "印度商业科技新闻，通俗简报配摘要", "人文与阅读"]
+    ["NewsBytes 商业新闻", "https://www.newsbytesapp.com/news/business", "印度商业科技新闻，通俗简报配摘要", "人文与阅读"],
+    ["VibeFather 纽约圣诞城市影院模板", "https://vibefather.ai/zh/templates/new-york-christmas-city-cinema-sim", "AI 编程网站模板与提示词，3D 圣诞雪景演示", "AI 工具"]
   ];
   var DEFAULT_ITEMS = RAW_ITEMS.map(function (r, i) {
     return { id: 'd' + i, name: r[0], url: r[1], desc: r[2], category: r[3], icon: '', tags: [], pinned: false };
@@ -1798,7 +1799,7 @@
         if (Array.isArray(arr)) return arr.map(normalizeItem).filter(Boolean);
       }
       // 清单版本升级时，把旧版本里已有的置顶标记按网址迁移过来
-      var old = localStorage.getItem('toolbox:items:v8') || localStorage.getItem('toolbox:items:v7') || localStorage.getItem('toolbox:items:v6') || localStorage.getItem('toolbox:items:v5') || localStorage.getItem('toolbox:items:v4') || localStorage.getItem('toolbox:items:v3');
+      var old = localStorage.getItem('toolbox:items:v9') || localStorage.getItem('toolbox:items:v8') || localStorage.getItem('toolbox:items:v7') || localStorage.getItem('toolbox:items:v6') || localStorage.getItem('toolbox:items:v5') || localStorage.getItem('toolbox:items:v4') || localStorage.getItem('toolbox:items:v3');
       if (old) {
         var prev = JSON.parse(old);
         if (Array.isArray(prev)) {

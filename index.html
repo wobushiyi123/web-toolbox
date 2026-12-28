@@ -125,6 +125,26 @@
       linear-gradient(rgba(120, 170, 255, .075) 1px, transparent 1px),
       linear-gradient(90deg, rgba(120, 170, 255, .075) 1px, transparent 1px);
   }
+  /* 图片背景层：默认隐藏，仅当 body[data-bg] 激活时显示 */
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-size: cover; background-position: center; background-repeat: no-repeat;
+    opacity: 0; transition: opacity .4s ease;
+  }
+  body[data-bg]::after {
+    background-image: var(--bg-img);
+    opacity: 1;
+  }
+  /* 图片背景下加一层柔和遮罩，保证卡片与文字可读性 */
+  body[data-bg] .bg-veil {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .58) 0%, rgba(247, 249, 252, .48) 46%, rgba(240, 244, 250, .66) 100%);
+  }
+  html[data-theme="dark"] body[data-bg] .bg-veil {
+    background:
+      linear-gradient(180deg, rgba(6, 9, 14, .80) 0%, rgba(8, 12, 19, .74) 46%, rgba(5, 8, 13, .86) 100%);
+  }
   button, input { font: inherit; color: inherit; letter-spacing: inherit; }
   button { cursor: pointer; }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -423,6 +443,157 @@
   .modal.small .modal-foot { gap: 10px; margin-top: 20px; }
   .modal.small .modal-foot button { flex: 1; height: 36px; padding: 0 12px; font-size: 14px; font-weight: 600; }
 
+  /* ---------- 侧栏分类管理（拖动 / 子项 / 新建） ---------- */
+  .nav-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 6px; }
+  .nav-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--text-3); }
+  .nav-add {
+    display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 10px;
+    border: 0; border-radius: 980px; background: var(--accent-soft); color: var(--accent-text);
+    font-size: 11.5px; font-weight: 600; white-space: nowrap;
+    transition: background .16s ease;
+  }
+  .nav-add:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  .nav-sep { height: 1px; margin: 5px 6px; background: var(--border); flex: 0 0 1px; }
+  .cat-row { position: relative; display: flex; align-items: center; border-radius: 8px; }
+  .cat-row.dragging { opacity: .4; }
+  .cat-row .cat-btn { flex: 1; min-width: 0; }
+  .cat-row[data-depth="1"] .cat-btn { padding-left: 26px; }
+  .cat-row[data-depth="2"] .cat-btn { padding-left: 38px; }
+  .cat-row[data-depth="3"] .cat-btn { padding-left: 50px; }
+  .cat-row[data-depth="1"]::before,
+  .cat-row[data-depth="2"]::before,
+  .cat-row[data-depth="3"]::before {
+    content: ''; position: absolute; top: 5px; bottom: 5px; width: 1px;
+    background: var(--border-strong); pointer-events: none;
+  }
+  .cat-row[data-depth="1"]::before { left: 14px; }
+  .cat-row[data-depth="2"]::before { left: 26px; }
+  .cat-row[data-depth="3"]::before { left: 38px; }
+  .cat-ops {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    display: flex; gap: 1px; opacity: 0; pointer-events: none;
+    transition: opacity .14s ease;
+  }
+  .cat-row:hover .cat-ops, .cat-row:focus-within .cat-ops { opacity: 1; pointer-events: auto; }
+  .cat-row:hover .cat-count, .cat-row:focus-within .cat-count { opacity: 0; }
+  .cat-op {
+    width: 22px; height: 22px; display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: transparent; color: var(--text-3);
+    transition: background .14s ease, color .14s ease;
+  }
+  .cat-op:hover { background: var(--fill-strong); color: var(--text); }
+  .cat-op.del:hover { background: var(--danger-soft); color: var(--danger); }
+  .cat-row.active .cat-op { color: rgba(255, 255, 255, .9); }
+  .cat-row.active .cat-op:hover { background: rgba(255, 255, 255, .22); color: #FFFFFF; }
+  .cat-row.drop-inside .cat-btn { background: var(--accent-soft) !important; box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-text) !important; }
+  .cat-row.drop-before::after, .cat-row.drop-after::after {
+    content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px;
+    background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); z-index: 3; pointer-events: none;
+  }
+  .cat-row.drop-before::after { top: -2px; }
+  .cat-row.drop-after::after { bottom: -2px; }
+  .nav-drop-end {
+    display: none; margin: 6px 4px 0; padding: 7px 8px; border-radius: 9px;
+    border: 1px dashed var(--border-strong); font-size: 11.5px; color: var(--text-3); text-align: center;
+  }
+  .cat-nav.dragging-cat .nav-drop-end { display: block; }
+  .nav-drop-end.over { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+
+  /* ---------- 首页：常用 Top 10 ---------- */
+  .home-hero { max-width: 1040px; margin: 0 auto; }
+  .home-head { text-align: center; margin: 10px auto 24px; max-width: 640px; }
+  .home-title { margin: 0 0 8px; font-size: 26px; font-weight: 700; letter-spacing: -.028em; color: var(--text); display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .top-badge {
+    display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 980px;
+    background: var(--accent-soft); color: var(--accent-text); font-size: 12px; font-weight: 700;
+    letter-spacing: .02em; font-variant-numeric: tabular-nums;
+  }
+  .home-sub { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+  .home-more {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; height: 30px; padding: 0 14px;
+    border: 0; border-radius: 980px; background: var(--fill); color: var(--text); font-size: 12.5px; font-weight: 500;
+    transition: background .16s ease;
+  }
+  .home-more:hover { background: var(--fill-strong); }
+  .top-grid { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+  .card .rank {
+    flex: 0 0 22px; width: 22px; height: 22px; display: grid; place-items: center;
+    border-radius: 50%; background: var(--fill); color: var(--text-2);
+    font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+  }
+  .card .rank.top3 {
+    background: linear-gradient(180deg, #2B8BFF 0%, #0066FF 100%); color: #FFFFFF;
+    box-shadow: 0 1px 2px rgba(0, 80, 220, .32), inset 0 1px 0 rgba(255, 255, 255, .25);
+  }
+  .card-cat {
+    display: inline-block; margin-top: 6px; padding: 1px 8px; border-radius: 999px;
+    background: var(--fill); color: var(--text-3); font-size: 10.5px; font-weight: 500;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6;
+  }
+  .home-hint { margin: 22px auto 0; max-width: 680px; text-align: center; font-size: 12px; color: var(--text-3); line-height: 1.7; }
+
+  /* ---------- 卡片“移动到分类”菜单 ---------- */
+  .move-menu {
+    position: fixed; left: 0; top: 0; z-index: 70; width: 228px; max-width: calc(100vw - 16px);
+    max-height: 340px; overflow-y: auto; padding: 6px;
+    border-radius: 14px; border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: var(--shadow-lg);
+    animation: menuIn .14s ease;
+  }
+  @keyframes menuIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+  .move-menu-head { padding: 4px 8px 6px; font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: .02em; }
+  .move-opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+    padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text);
+    font-size: 12.5px; font-weight: 500; text-align: left; transition: background .14s ease;
+  }
+  .move-opt:hover { background: var(--hover); }
+  .move-opt.current { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  .move-opt.current:hover { background: var(--accent-soft); }
+  .mo-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mo-check { flex: 0 0 auto; font-size: 10.5px; opacity: .85; }
+
+  /* ---------- 分类对话框的 select ---------- */
+  .field select {
+    width: 100%; height: 38px; padding: 0 34px 0 12px; border: 1px solid transparent; border-radius: 10px;
+    background-color: var(--fill); color: var(--text); font-size: 14px; outline: none;
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238794A8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+    transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+  }
+  .field select:focus { border-color: var(--accent); box-shadow: var(--ring); background-color: var(--surface); }
+  #cat-dialog .field { text-align: left; }
+  #cat-dialog .modal-head { justify-content: space-between; }
+
+  /* ---------- 背景选择器 ---------- */
+  .bg-section-label { font-size: 12px; font-weight: 600; color: var(--text-3); margin: 12px 2px 8px; letter-spacing: .02em; }
+  .bg-presets, .bg-library { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .bg-thumb {
+    position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden;
+    border: 2px solid transparent; cursor: pointer; padding: 0; background: var(--fill);
+    transition: border-color .16s ease, transform .12s ease, box-shadow .16s ease;
+  }
+  .bg-thumb:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+  .bg-thumb.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .bg-thumb .bg-thumb-img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .bg-thumb .bg-thumb-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px 3px; font-size: 10.5px; color: #fff; text-align: center; background: linear-gradient(180deg, transparent, rgba(0,0,0,.55)); }
+  .bg-thumb .bg-del { position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 12px; line-height: 20px; text-align: center; cursor: pointer; opacity: 0; transition: opacity .14s ease; }
+  .bg-thumb:hover .bg-del { opacity: 1; }
+  .bg-thumb .bg-del:hover { background: #e0241e; }
+  .bg-thumb .bg-curr-tag { position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 600; background: var(--accent); color: #fff; }
+  .bg-upload {
+    display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px;
+    padding: 10px; border: 1px dashed var(--border-strong); border-radius: 10px;
+    color: var(--text-2); font-size: 13px; cursor: pointer; transition: all .16s ease;
+  }
+  .bg-upload:hover { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+  .bg-hint { margin-top: 10px; font-size: 11.5px; color: var(--text-3); }
+  #bg-dialog .modal-head { justify-content: space-between; }
+
   /* ---------- 分类悬停缩略图预览 ---------- */
   .cat-preview {
     position: fixed; left: 0; top: 0; z-index: 60;
@@ -531,9 +702,23 @@
     .top-actions .btn-label { display: none; }
     .field-row { flex-direction: column; gap: 0; }
   }
+  @media (max-width: 900px) {
+    .nav-bar { padding: 0 2px 8px; }
+    .nav-sep { width: 1px; height: 24px; margin: 0 2px; align-self: center; flex: 0 0 1px; }
+    .cat-row { flex: 0 0 auto; }
+    .cat-row .cat-btn { flex: none; width: auto; }
+    .cat-row[data-depth="1"] .cat-btn, .cat-row[data-depth="2"] .cat-btn, .cat-row[data-depth="3"] .cat-btn { padding-left: 14px; }
+    .cat-row[data-depth="1"]::before, .cat-row[data-depth="2"]::before, .cat-row[data-depth="3"]::before { content: none; }
+    .cat-ops { display: none; }
+    .nav-drop-end { display: none !important; }
+    .home-title { font-size: 22px; }
+    .top-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+    .home-head { margin-bottom: 18px; }
+  }
 </style>
 </head>
 <body>
+<div class="bg-veil" aria-hidden="true"></div>
 <div class="app">
   <aside class="sidebar">
     <div class="brand">
@@ -557,6 +742,13 @@
       </div>
     </div>
 
+    <div class="nav-bar">
+      <span class="nav-label">分类</span>
+      <button type="button" class="nav-add" id="btn-add-cat" title="新建自定义分类，可指定上级分类">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        新建
+      </button>
+    </div>
     <nav class="cat-nav" id="cat-nav" aria-label="工具分类"></nav>
 
     <div class="side-foot">
@@ -580,6 +772,9 @@
         <kbd>/</kbd>
       </div>
       <div class="top-actions">
+        <button type="button" class="icon-btn" id="btn-bg" title="更换背景 / 图片主题" aria-label="更换背景图片">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-4.2-4.2a2 2 0 0 0-2.8 0L5 20"/></svg>
+        </button>
         <button type="button" class="icon-btn" id="btn-theme" title="切换深色 / 浅色" aria-label="切换深色或浅色主题">
           <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
           <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -651,6 +846,51 @@
   </div>
 </dialog>
 
+<!-- 新建 / 重命名分类 -->
+<dialog id="cat-dialog" class="modal small" aria-labelledby="cat-dialog-title">
+  <form id="cat-form" novalidate autocomplete="off">
+    <div class="modal-head">
+      <h3 id="cat-dialog-title">新建分类</h3>
+      <button type="button" class="icon-btn" id="cat-dialog-close" aria-label="关闭">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="field">
+      <label for="c-name">分类名称 *</label>
+      <input id="c-name" maxlength="20" placeholder="例如：设计灵感" />
+    </div>
+    <div class="field" id="c-parent-field">
+      <label for="c-parent">上级分类</label>
+      <select id="c-parent"></select>
+    </div>
+    <div class="form-error" id="cat-error" hidden></div>
+    <div class="modal-foot">
+      <button type="button" class="ghost-btn" id="cat-cancel">取消</button>
+      <button type="submit" class="primary-btn">创建</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 更换背景 / 图片主题 -->
+<dialog id="bg-dialog" class="modal small" aria-labelledby="bg-dialog-title">
+  <div class="modal-head">
+    <h3 id="bg-dialog-title">更换背景</h3>
+    <button type="button" class="icon-btn" id="bg-dialog-close" aria-label="关闭">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="bg-section-label">内置背景</div>
+  <div class="bg-presets" id="bg-presets"></div>
+  <div class="bg-section-label">我的图片</div>
+  <div class="bg-library" id="bg-library"></div>
+  <label class="bg-upload" id="bg-upload" for="bg-file-input">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    <span>上传背景图片</span>
+    <input id="bg-file-input" type="file" accept="image/*" hidden />
+  </label>
+  <div class="bg-hint">图片保存在本浏览器中，可随时更换或删除</div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -658,8 +898,12 @@
   'use strict';
 
   var ALL = '全部';
+  var HOME = '__home__';           // 首页视图（常用 Top 10）
   var ITEMS_KEY = 'toolbox:items:v10';
+  var CATS_KEY = 'toolbox:cats:v1'; // 侧栏分类树：顺序 + 子项 + 自定义分类
   var THEME_KEY = 'toolbox:theme:v1';
+  var BG_KEY = 'toolbox:bg:v1';        // 当前背景（'default' | 'img:<dataUrl>'）
+  var BG_LIB_KEY = 'toolbox:bglib:v1'; // 用户上传的背景图库（dataUrl 数组）
   var USAGE_KEY = 'toolbox:usage:v1';
   /* 侧栏分类的显示顺序（不在表里的分类排在最后） */
   var CAT_ORDER = [
@@ -1708,7 +1952,9 @@
     pinMark: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8Z"/></svg>',
     edit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
-    inbox: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>'
+    inbox: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>',
+    move: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 13h6M12.5 10.5 15 13l-2.5 2.5"/></svg>',
+    plusSm: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
   };
 
   /* ---------- DOM refs ---------- */
@@ -1728,14 +1974,24 @@
   var confirmMsg = $('#confirm-msg');
   var confirmOk = $('#confirm-ok');
   var fileInput = $('#file-input');
+  // 分类新建 / 重命名对话框
+  var catDialog = $('#cat-dialog');
+  var catForm = $('#cat-form');
+  var catDialogTitle = $('#cat-dialog-title');
+  var catDialogClose = $('#cat-dialog-close');
+  var cName = $('#c-name');
+  var cParent = $('#c-parent');
+  var cParentField = $('#c-parent-field');
+  var catError = $('#cat-error');
 
   /* ---------- State ---------- */
-  var state = { category: ALL, query: '' };
+  var state = { category: HOME, query: '' };
   var editingId = null;
   var confirmResolve = null;
   var toastTimer = null;
   var seq = 0;
   var items = loadItems();
+  var catTree = loadCats();
 
   /* ---------- Utils ---------- */
   function el(tag, cls, text) {
@@ -1780,16 +2036,131 @@
       pinned: !!x.pinned
     };
   }
-  function categoryList() {
-    var out = [];
+  /* ---------- 分类树（顺序 / 子项 / 自定义分类） ---------- */
+  function defaultTree() {
+    var names = [];
     for (var i = 0; i < items.length; i++) {
-      if (out.indexOf(items[i].category) === -1) out.push(items[i].category);
+      if (names.indexOf(items[i].category) === -1) names.push(items[i].category);
     }
     var rank = function (c) {
       var i = CAT_ORDER.indexOf(c);
       return i === -1 ? CAT_ORDER.length : i;
     };
-    return out.sort(function (a, b) { return rank(a) - rank(b); });
+    names.sort(function (a, b) { return rank(a) - rank(b); });
+    return names.map(function (n) { return { name: n, children: [] }; });
+  }
+  function normalizeTree(raw) {
+    var seen = {};
+    function walk(arr) {
+      var out = [];
+      if (!Array.isArray(arr)) return out;
+      arr.forEach(function (n) {
+        var name = typeof n === 'string' ? n : (n && n.name);
+        name = String(name == null ? '' : name).trim();
+        if (!name || seen[name]) return;
+        seen[name] = true;
+        var node = { name: name, children: [] };
+        out.push(node);
+        if (n && Array.isArray(n.children)) node.children = walk(n.children);
+      });
+      return out;
+    }
+    return walk(raw);
+  }
+  function loadCats() {
+    try {
+      var raw = localStorage.getItem(CATS_KEY);
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return normalizeTree(arr);
+      }
+    } catch (e) {}
+    return defaultTree();
+  }
+  function saveCats() {
+    try { localStorage.setItem(CATS_KEY, JSON.stringify(catTree)); } catch (e) {}
+  }
+  function flattenCats(arr, depth, out) {
+    out = out || [];
+    (arr || []).forEach(function (n) {
+      out.push({ name: n.name, node: n, depth: depth || 0 });
+      if (n.children && n.children.length) flattenCats(n.children, (depth || 0) + 1, out);
+    });
+    return out;
+  }
+  function catNames() {
+    return flattenCats(catTree).map(function (x) { return x.name; });
+  }
+  function findCat(name) {
+    function walk(arr, depth, parentName) {
+      for (var i = 0; i < arr.length; i++) {
+        var n = arr[i];
+        if (n.name === name) return { node: n, parentArray: arr, index: i, depth: depth, parentName: parentName };
+        if (n.children && n.children.length) {
+          var r = walk(n.children, depth + 1, n.name);
+          if (r) return r;
+        }
+      }
+      return null;
+    }
+    return walk(catTree, 0, null);
+  }
+  function subtreeNames(name) {
+    var info = findCat(name);
+    if (!info) return [name];
+    var out = [];
+    (function walk(n) {
+      out.push(n.name);
+      (n.children || []).forEach(walk);
+    })(info.node);
+    return out;
+  }
+  function isDescendant(ancestor, name) {
+    return subtreeNames(ancestor).indexOf(name) !== -1;
+  }
+  function catPath(name) {
+    var info = findCat(name);
+    if (!info) return name;
+    var parts = [name];
+    var p = info.parentName;
+    var guard = 0;
+    while (p && guard++ < 12) {
+      parts.unshift(p);
+      var pi = findCat(p);
+      p = pi ? pi.parentName : null;
+    }
+    return parts.join(' / ');
+  }
+  function catPool(name) {
+    if (name === ALL) return items.slice();
+    if (name === HOME) return topUsed(10);
+    var names = subtreeNames(name);
+    return items.filter(function (it) { return names.indexOf(it.category) !== -1; });
+  }
+  function countForCat(name) {
+    return catPool(name).length;
+  }
+  function categoryList() {
+    return catNames();
+  }
+  function ensureCatsForItems() {
+    var have = {};
+    flattenCats(catTree).forEach(function (x) { have[x.name] = true; });
+    var changed = false;
+    items.forEach(function (it) {
+      if (!have[it.category]) {
+        have[it.category] = true;
+        catTree.push({ name: it.category, children: [] });
+        changed = true;
+      }
+    });
+    if (changed) saveCats();
+  }
+  function detachCat(name) {
+    var info = findCat(name);
+    if (!info) return null;
+    info.parentArray.splice(info.index, 1);
+    return info.node;
   }
   function loadItems() {
     try {
@@ -1848,6 +2219,34 @@
       .slice(0, max)
       .map(function (id) { return map[id]; });
   }
+  // 常用网址 Top N：按打开次数降序，次数相同按最近打开时间；不足时用置顶和清单顺序补足
+  function topUsed(max) {
+    var map = {};
+    items.forEach(function (it) { map[it.id] = it; });
+    var seen = {};
+    var out = [];
+    Object.keys(usage)
+      .filter(function (id) { return map[id]; })
+      .sort(function (a, b) {
+        var ua = usage[a] || {}, ub = usage[b] || {};
+        return ((ub.c || 0) - (ua.c || 0)) || ((ub.t || 0) - (ua.t || 0));
+      })
+      .forEach(function (id) {
+        if (out.length < max && !seen[id]) { seen[id] = true; out.push(map[id]); }
+      });
+    if (out.length < max) {
+      items.slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); })
+        .forEach(function (it) {
+          if (out.length < max && !seen[it.id]) { seen[it.id] = true; out.push(it); }
+        });
+    }
+    return out;
+  }
+  function usedCount() {
+    var map = {};
+    items.forEach(function (it) { map[it.id] = it; });
+    return Object.keys(usage).filter(function (id) { return map[id]; }).length;
+  }
   function clearUsage() {
     usage = {};
     saveUsage();
@@ -1861,30 +2260,196 @@
 
   /* ---------- Render ---------- */
   function render() {
-    var cats = categoryList();
-    if (state.category !== ALL && cats.indexOf(state.category) === -1) state.category = ALL;
-    renderNav(cats);
-    statsEl.textContent = items.length + ' 个工具 · ' + cats.length + ' 个分类';
+    suppressNavClick = false;
+    ensureCatsForItems();
+    var names = catNames();
+    if (state.category !== ALL && state.category !== HOME && names.indexOf(state.category) === -1) state.category = HOME;
+    renderNav();
+    statsEl.textContent = items.length + ' 个工具 · ' + names.length + ' 个分类';
     renderContent();
   }
 
-  function renderNav(cats) {
+  var suppressNavClick = false;
+  var dragCat = null;
+
+  function clearDropMarks() {
+    var rows = navEl.querySelectorAll('.cat-row');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.remove('drop-before', 'drop-after', 'drop-inside');
+      rows[i]._dropMode = null;
+    }
+    var end = navEl.querySelector('.nav-drop-end');
+    if (end) end.classList.remove('over');
+  }
+  function opButton(icon, label, fn, extraCls) {
+    var b = el('button', 'cat-op' + (extraCls ? ' ' + extraCls : ''));
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = icon;
+    b.addEventListener('click', function (e) { e.stopPropagation(); fn(e); });
+    return b;
+  }
+  function dropModeFor(e, row) {
+    var rect = row.getBoundingClientRect();
+    var rel = (e.clientY - rect.top) / (rect.height || 1);
+    if (rel < 0.28) return 'before';
+    if (rel > 0.72) return 'after';
+    return 'inside';
+  }
+
+  function renderNav() {
     hidePreview();
     navEl.innerHTML = '';
-    var list = [ALL].concat(cats);
-    list.forEach(function (c) {
-      var count = c === ALL ? items.length : items.filter(function (it) { return it.category === c; }).length;
-      var b = el('button', 'cat-btn' + (state.category === c ? ' active' : ''));
+    var top = topUsed(10);
+    // 首页「常用」与「全部」
+    [{ key: HOME, label: '常用', count: top.length }, { key: ALL, label: ALL, count: items.length }].forEach(function (s) {
+      var b = el('button', 'cat-btn' + (state.category === s.key ? ' active' : ''));
       b.type = 'button';
-      b.append(el('span', 'cat-name', c), el('span', 'cat-count', String(count)));
-      b.addEventListener('mouseenter', function () { schedulePreview(b, c); });
+      b.append(el('span', 'cat-name', s.label), el('span', 'cat-count', String(s.count)));
+      b.addEventListener('mouseenter', function () { schedulePreview(b, s.key); });
       b.addEventListener('mouseleave', scheduleHidePreview);
       b.addEventListener('click', function () {
-        state.category = c;
+        state.category = s.key;
         render();
       });
       navEl.append(b);
     });
+    navEl.append(el('div', 'nav-sep'));
+
+    flattenCats(catTree).forEach(function (item) {
+      var name = item.name;
+      var active = state.category === name;
+      var row = el('div', 'cat-row' + (active ? ' active' : ''));
+      row.dataset.cat = name;
+      row.dataset.depth = String(Math.min(item.depth, 3));
+      row.draggable = true;
+
+      var b = el('button', 'cat-btn' + (active ? ' active' : ''));
+      b.type = 'button';
+      b.append(el('span', 'cat-name', name), el('span', 'cat-count', String(countForCat(name))));
+      b.addEventListener('mouseenter', function () { schedulePreview(b, name); });
+      b.addEventListener('mouseleave', scheduleHidePreview);
+      b.addEventListener('click', function () {
+        if (suppressNavClick) return;
+        state.category = name;
+        render();
+      });
+
+      var ops = el('div', 'cat-ops');
+      ops.append(
+        opButton(ICONS.edit, '重命名分类', function () { openCatDialog({ mode: 'rename', rename: name }); }),
+        opButton(ICONS.plusSm, '新建子分类', function () { openCatDialog({ mode: 'new', parent: name }); }),
+        opButton(ICONS.trash, '删除分类', function () { deleteCat(name); }, 'del')
+      );
+      row.append(b, ops);
+
+      row.addEventListener('dragstart', function (e) {
+        dragCat = name;
+        hidePreview();
+        closeMoveMenu();
+        navEl.classList.add('dragging-cat');
+        try {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', name);
+        } catch (err) {}
+        setTimeout(function () { row.classList.add('dragging'); }, 0);
+      });
+      row.addEventListener('dragend', function () {
+        dragCat = null;
+        navEl.classList.remove('dragging-cat');
+        row.classList.remove('dragging');
+        clearDropMarks();
+        setTimeout(function () { suppressNavClick = false; }, 30);
+      });
+      row.addEventListener('dragover', function (e) {
+        if (!dragCat || dragCat === name) return;
+        if (isDescendant(dragCat, name)) return; // 不能拖进自己的子项里
+        e.preventDefault();
+        try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+        var mode = dropModeFor(e, row);
+        if (row._dropMode !== mode) {
+          var others = navEl.querySelectorAll('.cat-row');
+          for (var i = 0; i < others.length; i++) {
+            others[i].classList.remove('drop-before', 'drop-after', 'drop-inside');
+            others[i]._dropMode = null;
+          }
+          row._dropMode = mode;
+          row.classList.add('drop-' + mode);
+        }
+      });
+      row.addEventListener('dragleave', function (e) {
+        if (!row.contains(e.relatedTarget)) {
+          row.classList.remove('drop-before', 'drop-after', 'drop-inside');
+          row._dropMode = null;
+        }
+      });
+      row.addEventListener('drop', function (e) {
+        if (!dragCat || dragCat === name) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var mode = row._dropMode || 'inside';
+        var src = dragCat;
+        dragCat = null;
+        suppressNavClick = true;
+        row.classList.remove('drop-before', 'drop-after', 'drop-inside');
+        row._dropMode = null;
+        navEl.classList.remove('dragging-cat');
+        moveCat(src, name, mode);
+      });
+
+      navEl.append(row);
+    });
+
+    // 拖到这里移为顶级分类
+    var endZone = el('div', 'nav-drop-end', '拖到这里 · 移为顶级分类');
+    endZone.addEventListener('dragover', function (e) {
+      if (!dragCat) return;
+      e.preventDefault();
+      endZone.classList.add('over');
+    });
+    endZone.addEventListener('dragleave', function () { endZone.classList.remove('over'); });
+    endZone.addEventListener('drop', function (e) {
+      if (!dragCat) return;
+      e.preventDefault();
+      endZone.classList.remove('over');
+      var src = dragCat;
+      dragCat = null;
+      suppressNavClick = true;
+      navEl.classList.remove('dragging-cat');
+      moveCat(src, null, 'end');
+    });
+    navEl.append(endZone);
+  }
+
+  function moveCat(src, target, mode) {
+    if (!src) return;
+    if (target && (src === target || isDescendant(src, target))) return;
+    var node = detachCat(src);
+    if (!node) return;
+    if (!target) {
+      catTree.push(node);
+      saveCats(); render();
+      toast('已把「' + src + '」移为顶级分类');
+      return;
+    }
+    var t = findCat(target);
+    if (!t) {
+      catTree.push(node);
+      saveCats(); render();
+      toast('已把「' + src + '」移为顶级分类');
+      return;
+    }
+    if (mode === 'inside') {
+      t.node.children = t.node.children || [];
+      t.node.children.push(node);
+      saveCats(); render();
+      toast('已把「' + src + '」移到「' + target + '」下作为子项');
+    } else {
+      t.parentArray.splice(t.index + (mode === 'after' ? 1 : 0), 0, node);
+      saveCats(); render();
+      toast('已调整「' + src + '」的位置');
+    }
   }
 
   /* ---------- 左侧分类悬停缩略图预览 ---------- */
@@ -1925,15 +2490,17 @@
   }
   function showPreview(btn, cat) {
     if (!btn.isConnected) return;
-    var pool = cat === ALL ? items : items.filter(function (it) { return it.category === cat; });
+    var pool = catPool(cat);
     if (!pool.length) return;
     if (previewCat === cat && previewEl.classList.contains('show')) return;
-    var sorted = pool.slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
+    // 「常用」保持打开频次顺序，其余分类置顶优先
+    var sorted = cat === HOME ? pool.slice() : pool.slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
     var picks = sorted.slice(0, 8);
 
     previewEl.innerHTML = '';
     var head = el('div', 'pv-head');
-    head.append(el('span', 'pv-title', cat), el('span', 'pv-count', pool.length + ' 个工具'));
+    var label = cat === HOME ? '常用 · Top 10' : catPath(cat);
+    head.append(el('span', 'pv-title', label), el('span', 'pv-count', pool.length + ' 个工具'));
     var grid = el('div', 'pv-grid');
     picks.forEach(function (it) {
       var a = document.createElement('a');
@@ -2009,13 +2576,20 @@
     toast(item.pinned ? '已置顶「' + item.name + '」' : '已取消置顶「' + item.name + '」');
   }
 
-  function createCard(item) {
-    var card = el('div', 'card' + (item.pinned ? ' pinned' : ''));
+  function createCard(item, opts) {
+    opts = opts || {};
+    var card = el('div', 'card' + (item.pinned ? ' pinned' : '') + (opts.rank ? ' top-card' : ''));
+    if (opts.rank) {
+      var rank = el('span', 'rank' + (opts.rank <= 3 ? ' top3' : ''), String(opts.rank));
+      rank.title = '常用排名第 ' + opts.rank;
+      card.append(rank);
+    }
     card.append(createIcon(item));
 
     var main = el('div', 'card-main');
     main.append(el('div', 'card-title', item.name));
     if (item.desc) main.append(el('div', 'card-desc', item.desc));
+    if (opts.showCat) main.append(el('span', 'card-cat', catPath(item.category)));
     card.append(main);
 
     if (item.pinned) {
@@ -2036,6 +2610,17 @@
       e.preventDefault();
       e.stopPropagation();
       togglePin(item);
+    });
+
+    var moveBtn = el('button', 'mini-btn');
+    moveBtn.type = 'button';
+    moveBtn.title = '移动到其他分类';
+    moveBtn.setAttribute('aria-label', '移动 ' + item.name + ' 到其他分类');
+    moveBtn.innerHTML = ICONS.move;
+    moveBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      openMoveMenu(moveBtn, item);
     });
 
     var editBtn = el('button', 'mini-btn');
@@ -2065,7 +2650,7 @@
         toast('已删除「' + item.name + '」');
       });
     });
-    actions.append(pinBtn, editBtn, delBtn);
+    actions.append(pinBtn, moveBtn, editBtn, delBtn);
     card.append(actions);
 
     var link = el('a', 'card-link');
@@ -2077,7 +2662,7 @@
       recordOpen(item.id);
       // 延后一帧再刷新“最近打开”，避免在跳转前把被点击的链接移出 DOM
       setTimeout(function () {
-        if (state.category === ALL && !state.query.trim() && !document.querySelector('dialog[open]')) renderContent();
+        if ((state.category === HOME || state.category === ALL) && !state.query.trim() && !document.querySelector('dialog[open]')) renderContent();
       }, 0);
     });
     card.append(link);
@@ -2101,20 +2686,34 @@
 
   function renderContent() {
     contentEl.innerHTML = '';
+    closeMoveMenu();
     var rawQ = state.query.trim();
     var tokens = rawQ ? rawQ.toLowerCase().split(/\s+/) : [];
+    var isHome = state.category === HOME;
+    var cat = isHome ? ALL : state.category;
 
     var list = items.filter(function (it) {
       if (!tokens.length) return true;
       var hay = (it.name + ' ' + it.desc + ' ' + it.category + ' ' + (it.tags || []).join(' ') + ' ' + it.url).toLowerCase();
       return tokens.every(function (t) { return hay.indexOf(t) !== -1; });
     });
-    if (state.category !== ALL) {
-      list = list.filter(function (it) { return it.category === state.category; });
+    if (cat !== ALL) {
+      var namesInCat = subtreeNames(cat);
+      list = list.filter(function (it) { return namesInCat.indexOf(it.category) !== -1; });
     }
 
     if (tokens.length && list.length) {
       contentEl.append(el('div', 'result-info', '搜索“' + rawQ + '” · ' + list.length + ' 个工具'));
+    }
+
+    // 首页「常用 Top 10」：没有搜索词时展示
+    if (isHome && !tokens.length) {
+      if (!items.length) {
+        contentEl.append(emptyState('还没有任何工具', '点击右上角“添加工具”，开始整理你的收藏', '添加工具', function () { openForm(null); }));
+        return;
+      }
+      renderHomeView();
+      return;
     }
 
     if (!list.length) {
@@ -2125,8 +2724,8 @@
           renderContent();
           searchInput.focus();
         }));
-      } else if (state.category !== ALL) {
-        contentEl.append(emptyState('这个分类还是空的', '点击右上角“添加工具”，把收藏放进来', '添加工具', function () { openForm(null); }));
+      } else if (cat !== ALL) {
+        contentEl.append(emptyState('这个分类还是空的', '可以把网址移进来，或点击右上角“添加工具”', '添加工具', function () { openForm(null); }));
       } else {
         contentEl.append(emptyState('还没有任何工具', '点击右上角“添加工具”，开始整理你的收藏', '添加工具', function () { openForm(null); }));
       }
@@ -2134,44 +2733,235 @@
     }
 
     var groups = [];
-    if (state.category !== ALL) {
-      groups.push([state.category, list, '']);
+    if (cat !== ALL) {
+      var subs = subtreeNames(cat);
+      if (subs.length === 1) {
+        groups.push([catPath(cat), list, '']);
+      } else {
+        subs.forEach(function (nm) {
+          var arr = list.filter(function (it) { return it.category === nm; });
+          if (arr.length) groups.push([catPath(nm), arr, '']);
+        });
+      }
     } else {
       if (!tokens.length) {
-        // 首页快捷分组（置顶 / 最近打开）：只做快捷入口，分类分组里仍保留原条目
+        // 「全部」视图的快捷分组（置顶 / 最近打开）：只做快捷入口，分类分组里仍保留原条目
         var pinned = list.filter(function (it) { return it.pinned; });
         if (pinned.length) groups.push(['置顶', pinned, '']);
         var recent = recentItems(8).filter(function (it) { return !it.pinned; });
         if (recent.length) groups.push(['最近打开', recent, 'clear']);
       }
-      var cats = categoryList();
-      for (var i = 0; i < cats.length; i++) {
-        var arr = list.filter(function (it) { return it.category === cats[i]; });
-        if (arr.length) groups.push([cats[i], arr, '']);
-      }
+      catNames().forEach(function (nm) {
+        var arr = list.filter(function (it) { return it.category === nm; });
+        if (arr.length) groups.push([catPath(nm), arr, '']);
+      });
     }
 
-    groups.forEach(function (g) {
-      var section = el('section', 'group' + (g[2] ? ' is-shortcut' : ''));
-      var head = el('div', 'group-head');
-      head.append(el('h2', 'group-title', g[0]), el('span', 'group-count', String(g[1].length)));
-      if (g[2] === 'clear') {
-        var clearBtn = el('button', 'group-action', '清空记录');
-        clearBtn.type = 'button';
-        clearBtn.title = '清空最近打开记录（不影响收藏）';
-        clearBtn.addEventListener('click', function () {
-          clearUsage();
-          renderContent();
-          toast('已清空最近打开记录');
-        });
-        head.append(clearBtn);
-      }
-      var grid = el('div', 'grid');
-      g[1].forEach(function (it) { grid.append(createCard(it)); });
-      section.append(head, grid);
-      contentEl.append(section);
+    groups.forEach(function (g) { contentEl.append(buildGroup(g[0], g[1], g[2])); });
+  }
+
+  function buildGroup(title, arr, kind) {
+    var section = el('section', 'group' + (kind === 'clear' ? ' is-shortcut' : ''));
+    var head = el('div', 'group-head');
+    head.append(el('h2', 'group-title', title), el('span', 'group-count', String(arr.length)));
+    if (kind === 'clear') {
+      var clearBtn = el('button', 'group-action', '清空记录');
+      clearBtn.type = 'button';
+      clearBtn.title = '清空最近打开记录（不影响收藏）';
+      clearBtn.addEventListener('click', function () {
+        clearUsage();
+        renderContent();
+        toast('已清空最近打开记录');
+      });
+      head.append(clearBtn);
+    }
+    var grid = el('div', 'grid');
+    arr.forEach(function (it) { grid.append(createCard(it)); });
+    section.append(head, grid);
+    return section;
+  }
+
+  function renderHomeView() {
+    var top = topUsed(10);
+    var section = el('section', 'group home-hero');
+    var head = el('div', 'home-head');
+    var title = el('h2', 'home-title');
+    title.append(document.createTextNode('常用网址'), el('span', 'top-badge', 'Top ' + top.length));
+    head.append(title);
+    var sub = usedCount() >= top.length
+      ? '按打开次数自动排序，打开越多越靠前'
+      : '按打开次数自动排序 · 记录不足时由置顶与靠前的工具补足';
+    head.append(el('p', 'home-sub', sub));
+    var more = el('button', 'home-more', '查看全部 ' + items.length + ' 个工具 →');
+    more.type = 'button';
+    more.addEventListener('click', function () { state.category = ALL; render(); });
+    head.append(more);
+    section.append(head);
+    var grid = el('div', 'grid top-grid');
+    top.forEach(function (it, i) { grid.append(createCard(it, { rank: i + 1, showCat: true })); });
+    section.append(grid);
+    section.append(el('p', 'home-hint', '打开越多排名越靠前 · 卡片右上角文件夹图标可把网址移到别的分类 · 左侧分类可拖动排序，拖到另一个分类中间会成为它的子项'));
+    contentEl.append(section);
+  }
+
+  /* ---------- 卡片：移动到其他分类 ---------- */
+  var moveMenuEl = null;
+  function closeMoveMenu() {
+    if (!moveMenuEl) return;
+    moveMenuEl.remove();
+    moveMenuEl = null;
+    document.removeEventListener('mousedown', onMoveDocDown, true);
+    document.removeEventListener('keydown', onMoveMenuKey, true);
+    window.removeEventListener('resize', closeMoveMenu);
+    window.removeEventListener('scroll', onMoveMenuScroll, true);
+  }
+  function onMoveDocDown(e) {
+    if (moveMenuEl && !moveMenuEl.contains(e.target)) closeMoveMenu();
+  }
+  function onMoveMenuKey(e) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeMoveMenu();
+    }
+  }
+  function onMoveMenuScroll(e) {
+    if (moveMenuEl && e.target !== moveMenuEl) closeMoveMenu();
+  }
+  function openMoveMenu(btn, item) {
+    closeMoveMenu();
+    hidePreview();
+    var menu = el('div', 'move-menu');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', '移动到分类');
+    menu.append(el('div', 'move-menu-head', '移动到分类'));
+    flattenCats(catTree).forEach(function (it) {
+      var isCur = it.name === item.category;
+      var o = el('button', 'move-opt' + (isCur ? ' current' : ''));
+      o.type = 'button';
+      o.setAttribute('role', 'menuitem');
+      o.style.paddingLeft = (8 + it.depth * 14) + 'px';
+      o.append(el('span', 'mo-name', it.name));
+      if (isCur) o.append(el('span', 'mo-check', '当前'));
+      o.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        closeMoveMenu();
+        if (isCur) return;
+        moveItemTo(item, it.name);
+      });
+      menu.append(o);
+    });
+    document.body.append(menu);
+    moveMenuEl = menu;
+    var r = btn.getBoundingClientRect();
+    var mw = menu.offsetWidth, mh = menu.offsetHeight;
+    var left = Math.min(Math.max(8, r.right - mw), window.innerWidth - mw - 8);
+    var top = r.bottom + 6;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
+    menu.style.left = Math.round(left) + 'px';
+    menu.style.top = Math.round(top) + 'px';
+    // 立即绑定：触发菜单的 click 事件之前 mousedown 已经发生过，不会误关
+    document.addEventListener('mousedown', onMoveDocDown, true);
+    document.addEventListener('keydown', onMoveMenuKey, true);
+    window.addEventListener('resize', closeMoveMenu);
+    window.addEventListener('scroll', onMoveMenuScroll, true);
+  }
+  function moveItemTo(item, target) {
+    if (!item || item.category === target) return;
+    var old = item.category;
+    item.category = target;
+    persist();
+    render();
+    toast('已把「' + item.name + '」从「' + old + '」移到「' + target + '」');
+  }
+
+  /* ---------- 分类：新建 / 重命名 / 删除 ---------- */
+  var catMode = 'new';
+  var catRenaming = null;
+  function showCatError(msg) {
+    catError.textContent = msg;
+    catError.hidden = false;
+  }
+  function openCatDialog(opts) {
+    opts = opts || {};
+    catMode = opts.mode === 'rename' ? 'rename' : 'new';
+    catRenaming = catMode === 'rename' ? (opts.rename || null) : null;
+    catDialogTitle.textContent = catMode === 'rename' ? '重命名分类' : '新建分类';
+    cName.value = catMode === 'rename' ? (catRenaming || '') : '';
+    cParentField.hidden = catMode === 'rename';
+    if (catMode === 'new') {
+      cParent.innerHTML = '';
+      var none = document.createElement('option');
+      none.value = '';
+      none.textContent = '无（顶级分类）';
+      cParent.append(none);
+      flattenCats(catTree).forEach(function (it) {
+        var o = document.createElement('option');
+        o.value = it.name;
+        o.textContent = (it.depth ? '\u3000'.repeat(it.depth) + '↳ ' : '') + it.name;
+        cParent.append(o);
+      });
+      cParent.value = opts.parent && findCat(opts.parent) ? opts.parent : '';
+    }
+    catError.hidden = true;
+    catError.textContent = '';
+    catDialog.showModal();
+    cName.focus();
+    cName.select();
+  }
+  function closeCatDialog() { catDialog.close(); }
+  catDialogClose.addEventListener('click', closeCatDialog);
+  $('#cat-cancel').addEventListener('click', closeCatDialog);
+  catForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = cName.value.trim();
+    if (!name) { showCatError('请填写分类名称'); cName.focus(); return; }
+    if (name === ALL || name === '常用') { showCatError('「' + name + '」是系统保留名称，请换一个'); cName.focus(); return; }
+    var existing = findCat(name);
+    if (catMode === 'rename') {
+      if (!catRenaming || !findCat(catRenaming)) { catDialog.close(); return; }
+      if (name === catRenaming) { catDialog.close(); return; }
+      if (existing) { showCatError('已存在同名分类「' + name + '」'); cName.focus(); return; }
+      var oldName = catRenaming;
+      findCat(oldName).node.name = name;
+      items.forEach(function (it) { if (it.category === oldName) it.category = name; });
+      if (state.category === oldName) state.category = name;
+      persist();
+      saveCats();
+      catDialog.close();
+      render();
+      toast('已把「' + oldName + '」重命名为「' + name + '」');
+      return;
+    }
+    if (existing) { showCatError('已存在同名分类「' + name + '」'); cName.focus(); return; }
+    var node = { name: name, children: [] };
+    var pid = cParent.value;
+    var pinfo = pid ? findCat(pid) : null;
+    if (pinfo) {
+      pinfo.node.children = pinfo.node.children || [];
+      pinfo.node.children.push(node);
+    } else {
+      catTree.push(node);
+    }
+    saveCats();
+    catDialog.close();
+    render();
+    toast(pinfo ? '已在「' + pid + '」下新建子分类「' + name + '」' : '已新建分类「' + name + '」');
+  });
+  function deleteCat(name) {
+    var cnt = countForCat(name);
+    if (cnt > 0) { toast('「' + name + '」下还有 ' + cnt + ' 个工具，先把它们移到别的分类再删除'); return; }
+    askConfirm('确定删除分类「' + name + '」吗？它里面没有工具，删除不会影响任何收藏。', '删除').then(function (ok) {
+      if (!ok) return;
+      var info = findCat(name);
+      if (!info) return;
+      info.parentArray.splice(info.index, 1);
+      if (state.category !== ALL && state.category !== HOME && !findCat(state.category)) state.category = HOME;
+      saveCats();
+      render();
+      toast('已删除分类「' + name + '」');
     });
   }
+  $('#btn-add-cat').addEventListener('click', function () { openCatDialog({ mode: 'new' }); });
 
   /* ---------- Dialog: add / edit ---------- */
   function openForm(item) {
@@ -2308,14 +3098,119 @@
     askConfirm('将清除你添加和修改过的全部工具，恢复为默认清单。确定继续吗？', '恢复默认').then(function (ok) {
       if (!ok) return;
       try { localStorage.removeItem(ITEMS_KEY); } catch (e) {}
+      try { localStorage.removeItem(CATS_KEY); } catch (e) {}
       items = loadItems();
-      state.category = ALL;
+      catTree = loadCats();
+      state.category = HOME;
       state.query = '';
       searchInput.value = '';
       render();
       toast('已恢复默认工具清单');
     });
   });
+
+  /* ---------- Background / 图片主题 ---------- */
+  var DEFAULT_BG_IMG = 'assets/bg-default.jpg';
+  var bgPresets = [{ id: 'default', label: '无（渐变）', img: null }, { id: 'default-img', label: '默认图片', img: DEFAULT_BG_IMG }];
+
+  function getBg() { try { return localStorage.getItem(BG_KEY) || 'default-img'; } catch (e) { return 'default-img'; } }
+  function getBgLib() { try { return JSON.parse(localStorage.getItem(BG_LIB_KEY) || '[]'); } catch (e) { return []; } }
+  function setBgLib(arr) { try { localStorage.setItem(BG_LIB_KEY, JSON.stringify(arr)); } catch (e) {} }
+  function setBg(id) {
+    try { localStorage.setItem(BG_KEY, id); } catch (e) {}
+    applyBg();
+  }
+  function applyBg() {
+    var id = getBg();
+    var b = document.body;
+    if (id === 'default') {
+      b.removeAttribute('data-bg');
+      return;
+    }
+    var url = null;
+    if (id === 'default-img') { url = DEFAULT_BG_IMG; }
+    else if (id.indexOf('img:') === 0) { url = id.slice(4); }
+    if (url) {
+      b.setAttribute('data-bg', '1');
+      b.style.setProperty('--bg-img', 'url("' + url + '")');
+    } else {
+      b.removeAttribute('data-bg');
+    }
+  }
+  function renderBgDialog() {
+    var presets = $('#bg-presets');
+    var lib = $('#bg-library');
+    presets.innerHTML = '';
+    lib.innerHTML = '';
+    var cur = getBg();
+
+    bgPresets.forEach(function (p) {
+      var b = el('button', 'bg-thumb' + (cur === p.id ? ' active' : ''));
+      b.type = 'button';
+      var img = el('div', 'bg-thumb-img');
+      img.style.backgroundImage = p.img ? 'url("' + p.img + '")' : 'linear-gradient(180deg, #F8FAFE 0%, #E6EEFB 100%)';
+      b.append(img, el('span', 'bg-thumb-name', p.label));
+      if (cur === p.id) b.append(el('span', 'bg-curr-tag', '使用中'));
+      b.title = '设为背景：' + p.label;
+      b.addEventListener('click', function () { setBg(p.id); renderBgDialog(); toast('已更换背景'); });
+      presets.append(b);
+    });
+
+    var my = getBgLib();
+    if (!my.length) {
+      lib.append(el('div', 'bg-hint', '还没有上传过图片，上传后可在这里切换'));
+    }
+    my.forEach(function (src, i) {
+      var id = 'img:' + src;
+      var b = el('button', 'bg-thumb' + (cur === id ? ' active' : ''));
+      b.type = 'button';
+      var img = el('div', 'bg-thumb-img');
+      img.style.backgroundImage = 'url("' + src + '")';
+      var del = el('button', 'bg-del', '×');
+      del.type = 'button';
+      del.title = '删除这张图片';
+      del.setAttribute('aria-label', '删除图片 ' + (i + 1));
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var arr = getBgLib(); arr.splice(i, 1); setBgLib(arr);
+        if (getBg() === id) setBg('default');
+        renderBgDialog();
+        toast('已删除图片');
+      });
+      b.append(img, del);
+      if (cur === id) b.append(el('span', 'bg-curr-tag', '使用中'));
+      b.title = '设为背景：我的图片 ' + (i + 1);
+      b.addEventListener('click', function () { setBg(id); renderBgDialog(); toast('已更换背景'); });
+      lib.append(b);
+    });
+  }
+
+  var bgDialog = $('#bg-dialog');
+  var bgFileInput = $('#bg-file-input');
+  $('#btn-bg').addEventListener('click', function () {
+    renderBgDialog();
+    if (typeof bgDialog.showModal === 'function') bgDialog.showModal(); else bgDialog.setAttribute('open', '');
+  });
+  $('#bg-dialog-close').addEventListener('click', function () { bgDialog.close(); });
+  bgDialog.addEventListener('click', function (e) { if (e.target === bgDialog) bgDialog.close(); });
+  bgFileInput.addEventListener('change', function () {
+    var f = bgFileInput.files && bgFileInput.files[0];
+    if (!f) return;
+    if (f.size > 3 * 1024 * 1024) { toast('图片过大，请选择 3MB 以内的图片'); bgFileInput.value = ''; return; }
+    var fr = new FileReader();
+    fr.onload = function () {
+      var arr = getBgLib();
+      arr.push(fr.result);
+      setBgLib(arr);
+      setBg('img:' + fr.result);
+      renderBgDialog();
+      toast('已上传并设为背景');
+    };
+    fr.onerror = function () { toast('读取图片失败'); };
+    fr.readAsDataURL(f);
+    bgFileInput.value = '';
+  });
+  applyBg();
 
   /* ---------- Theme ---------- */
   $('#btn-theme').addEventListener('click', function () {

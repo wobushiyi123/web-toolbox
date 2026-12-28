@@ -199,7 +199,7 @@
     background: var(--accent); color: var(--on-accent); font-weight: 600;
     box-shadow: 0 1px 2px rgba(0, 102, 255, .32), inset 0 1px 0 rgba(255, 255, 255, .18);
   }
-  .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .cat-count { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; flex: 0 0 auto; font-weight: 500; }
   .cat-btn.active .cat-count { color: inherit; opacity: .84; }
 
@@ -460,6 +460,17 @@
   .cat-row[data-depth="1"] .cat-btn { padding-left: 26px; }
   .cat-row[data-depth="2"] .cat-btn { padding-left: 38px; }
   .cat-row[data-depth="3"] .cat-btn { padding-left: 50px; }
+  /* 折叠箭头：位于 cat-btn 内部名称前 */
+  .cat-fold {
+    flex: 0 0 auto; width: 18px; height: 18px; display: grid; place-items: center;
+    border: 0; border-radius: 5px; background: transparent; color: var(--text-3);
+    padding: 0; margin-right: 2px; transition: color .14s ease, background .14s ease;
+  }
+  .cat-fold:hover { background: var(--fill-strong); color: var(--text); }
+  .cat-fold svg { transition: transform .16s ease; }
+  .cat-fold.folded svg { transform: rotate(-90deg); }
+  .cat-row.active .cat-fold { color: rgba(255, 255, 255, .9); }
+  .cat-row.active .cat-fold:hover { background: rgba(255, 255, 255, .22); color: #fff; }
   .cat-row[data-depth="1"]::before,
   .cat-row[data-depth="2"]::before,
   .cat-row[data-depth="3"]::before {
@@ -1954,7 +1965,8 @@
     trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
     inbox: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>',
     move: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 13h6M12.5 10.5 15 13l-2.5 2.5"/></svg>',
-    plusSm: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+    plusSm: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    chevron: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>'
   };
 
   /* ---------- DOM refs ---------- */
@@ -2059,7 +2071,7 @@
         name = String(name == null ? '' : name).trim();
         if (!name || seen[name]) return;
         seen[name] = true;
-        var node = { name: name, children: [] };
+        var node = { name: name, children: [], collapsed: !!(n && n.collapsed) };
         out.push(node);
         if (n && Array.isArray(n.children)) node.children = walk(n.children);
       });
@@ -2087,6 +2099,31 @@
       if (n.children && n.children.length) flattenCats(n.children, (depth || 0) + 1, out);
     });
     return out;
+  }
+  // 侧栏渲染专用：折叠的父分类不展开子项（只影响显示，不动数据）
+  function flattenCatsVisible(arr, depth, out) {
+    out = out || [];
+    (arr || []).forEach(function (n) {
+      var d = depth || 0;
+      out.push({ name: n.name, node: n, depth: d });
+      if (!n.collapsed && n.children && n.children.length) flattenCatsVisible(n.children, d + 1, out);
+    });
+    return out;
+  }
+  function hasChildren(name) {
+    var info = findCat(name);
+    return !!(info && info.node.children && info.node.children.length);
+  }
+  function isCollapsed(name) {
+    var info = findCat(name);
+    return !!(info && info.node.collapsed);
+  }
+  function toggleCollapse(name) {
+    var info = findCat(name);
+    if (!info || !info.node.children || !info.node.children.length) return;
+    info.node.collapsed = !info.node.collapsed;
+    saveCats();
+    renderNav();
   }
   function catNames() {
     return flattenCats(catTree).map(function (x) { return x.name; });
@@ -2317,7 +2354,7 @@
     });
     navEl.append(el('div', 'nav-sep'));
 
-    flattenCats(catTree).forEach(function (item) {
+    flattenCatsVisible(catTree).forEach(function (item) {
       var name = item.name;
       var active = state.category === name;
       var row = el('div', 'cat-row' + (active ? ' active' : ''));
@@ -2327,6 +2364,24 @@
 
       var b = el('button', 'cat-btn' + (active ? ' active' : ''));
       b.type = 'button';
+
+      // 折叠箭头：仅父分类（有子项）显示，放在名称前
+      var folded = isCollapsed(name);
+      if (hasChildren(name)) {
+        var arrow = el('button', 'cat-fold' + (folded ? ' folded' : ''));
+        arrow.type = 'button';
+        arrow.title = folded ? '展开子分类' : '折叠子分类';
+        arrow.setAttribute('aria-label', (folded ? '展开 ' : '折叠 ') + name);
+        arrow.setAttribute('aria-expanded', folded ? 'false' : 'true');
+        arrow.innerHTML = ICONS.chevron;
+        arrow.addEventListener('click', function (e) {
+          e.stopPropagation();
+          e.preventDefault();
+          toggleCollapse(name);
+        });
+        b.append(arrow);
+      }
+
       b.append(el('span', 'cat-name', name), el('span', 'cat-count', String(countForCat(name))));
       b.addEventListener('mouseenter', function () { schedulePreview(b, name); });
       b.addEventListener('mouseleave', scheduleHidePreview);

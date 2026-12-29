@@ -986,6 +986,8 @@
   var BG_KEY = 'toolbox:bg:v1';        // 当前背景（'default' | 'img:<dataUrl>'）
   var BG_LIB_KEY = 'toolbox:bglib:v1'; // 用户上传的背景图库（dataUrl 数组）
   var USAGE_KEY = 'toolbox:usage:v1';
+  var RANK_KEY = 'toolbox:rank:v1';             // 分类内点击排名快照（每 12 小时重算一次）
+  var RANK_INTERVAL = 12 * 60 * 60 * 1000;      // 12 小时
   /* 侧栏分类的显示顺序（不在表里的分类排在最后） */
   var CAT_ORDER = [
     'AI 工具',
@@ -2388,12 +2390,46 @@
     try { localStorage.setItem(USAGE_KEY, JSON.stringify(usage)); } catch (e) {}
   }
   var usage = loadUsage();
+  function currentSlot(now) { return Math.floor(now / RANK_INTERVAL); }
   function recordOpen(id) {
-    var u = usage[id] || { c: 0 };
-    u.t = Date.now();
+    var now = Date.now();
+    var slot = currentSlot(now);
+    var u = usage[id] || { c: 0, w: 0, ws: slot };
+    if (u.ws !== slot) { u.ws = slot; u.w = 0; }
+    u.t = now;
     u.c = (u.c || 0) + 1;
+    u.w = (u.w || 0) + 1;
     usage[id] = u;
     saveUsage();
+  }
+  /* 每 12 小时按点击重算一次排名快照；快照有效期内排序稳定，不随单次点击跳动 */
+  function loadRank() {
+    try {
+      var r = JSON.parse(localStorage.getItem(RANK_KEY) || 'null');
+      if (r && r.at && r.order && typeof r.order === 'object') return r;
+    } catch (e) {}
+    return null;
+  }
+  function saveRank(r) {
+    try { localStorage.setItem(RANK_KEY, JSON.stringify(r)); } catch (e) {}
+  }
+  function computeRank() {
+    var now = Date.now();
+    var order = {};
+    items.map(function (it, i) {
+      var u = usage[it.id] || {};
+      return { id: it.id, i: i, w: u.ws === currentSlot(now) ? (u.w || 0) : 0, t: u.t || 0, c: u.c || 0, p: it.pinned ? 1 : 0 };
+    }).sort(function (a, b) {
+      return (b.w - a.w) || (b.t - a.t) || (b.c - a.c) || (b.p - a.p) || (a.i - b.i);
+    }).forEach(function (x, idx) { order[x.id] = idx; });
+    var r = { at: now, order: order };
+    saveRank(r);
+    return r;
+  }
+  function ensureRank() {
+    var r = loadRank();
+    if (!r || Date.now() - r.at >= RANK_INTERVAL) r = computeRank();
+    return r;
   }
   function recentItems(max) {
     var map = {};
@@ -2427,17 +2463,20 @@
     }
     return out;
   }
-  // 分类内动态排名：打开次数降序 → 最近打开降序 → 置顶优先 → 清单原顺序
+  // 分类内按 12 小时点击排名快照排序；新加入的工具排在末尾，等下次重算纳入
   function byUsage(arr) {
+    var rank = ensureRank();
     return (arr || []).map(function (it, i) {
-      var u = usage[it.id] || {};
-      return { it: it, i: i, c: u.c || 0, t: u.t || 0 };
+      return { it: it, i: i, r: rank.order[it.id] };
     }).sort(function (a, b) {
-      return (b.c - a.c) || (b.t - a.t) || ((b.it.pinned ? 1 : 0) - (a.it.pinned ? 1 : 0)) || (a.i - b.i);
+      var ra = a.r == null ? 1e9 : a.r;
+      var rb = b.r == null ? 1e9 : b.r;
+      return (ra - rb) || (a.i - b.i);
     }).map(function (x) { return x.it; });
   }
-  function openCount(id) {
-    return (usage[id] && usage[id].c) || 0;
+  function windowCount(id) {
+    var u = usage[id];
+    return u && u.ws === currentSlot(Date.now()) ? (u.w || 0) : 0;
   }
   function usedCount() {
     var map = {};
@@ -2447,6 +2486,7 @@
   function clearUsage() {
     usage = {};
     saveUsage();
+    computeRank();
   }
   function toast(msg) {
     toastEl.textContent = msg;
@@ -2854,9 +2894,9 @@
     var main = el('div', 'card-main');
     main.append(el('div', 'card-title', item.name));
     if (item.desc) main.append(el('div', 'card-desc', item.desc));
-    if (opts.showUsage && openCount(item.id) > 0) {
-      var badge = el('span', 'use-badge', '打开 ' + openCount(item.id) + ' 次');
-      badge.title = '按打开频次动态排名';
+    if (opts.showUsage && windowCount(item.id) > 0) {
+      var badge = el('span', 'use-badge', '近12h ' + windowCount(item.id) + ' 次');
+      badge.title = '本 12 小时周期内的点击次数，12 小时后按点击重新排序';
       main.append(badge);
     }
     if (opts.showCat) main.append(el('span', 'card-cat', catPath(item.category)));
@@ -2945,9 +2985,23 @@
     link.setAttribute('aria-label', item.name + '（在新标签页打开）');
     link.addEventListener('click', function () {
       recordOpen(item.id);
-      // 延后一帧再按新频次重排，避免在跳转前把被点击的链接移出 DOM
+      // 分类视图保持 12 小时快照不跳动，仅就地更新点击次数徽标；首页/全部视图刷新「最近打开」
       setTimeout(function () {
-        if (!state.query.trim() && !document.querySelector('dialog[open]')) renderContent();
+        if (state.query.trim() || document.querySelector('dialog[open]')) return;
+        if (state.category !== HOME && state.category !== ALL) {
+          var w = windowCount(item.id);
+          if (w > 0) {
+            var badge = card.querySelector('.use-badge');
+            if (badge) badge.textContent = '近12h ' + w + ' 次';
+            else {
+              badge = el('span', 'use-badge', '近12h ' + w + ' 次');
+              badge.title = '本 12 小时周期内的点击次数，12 小时后按点击重新排序';
+              card.querySelector('.card-main').append(badge);
+            }
+          }
+          return;
+        }
+        renderContent();
       }, 0);
     });
     card.append(link);
@@ -3049,8 +3103,13 @@
     var section = el('section', 'group' + (kind === 'clear' ? ' is-shortcut' : ''));
     var head = el('div', 'group-head');
     head.append(el('h2', 'group-title', title), el('span', 'group-count', String(arr.length)));
-    if (byFreq && arr.some(function (it) { return openCount(it.id) > 0; })) {
-      head.append(el('span', 'group-sort-tip', '按打开频次排序'));
+    if (byFreq) {
+      var r = ensureRank();
+      var d = new Date(r.at);
+      var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+      var tip = el('span', 'group-sort-tip', '每 12 小时按点击排序');
+      tip.title = '上次排序：' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' · 12 小时后自动重算';
+      head.append(tip);
     }
     if (kind === 'clear') {
       var clearBtn = el('button', 'group-action', '清空记录');
@@ -3640,6 +3699,13 @@
 
   /* ---------- Init ---------- */
   render();
+  // 页面长时间打开时，跨过 12 小时边界自动按点击重算一次排名
+  setInterval(function () {
+    var r = loadRank();
+    if (r && Date.now() - r.at < RANK_INTERVAL) return;
+    computeRank();
+    if (!state.query.trim() && !document.querySelector('dialog[open]')) renderContent();
+  }, 10 * 60 * 1000);
 })();
 </script>
 </body>

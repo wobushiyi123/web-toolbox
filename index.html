@@ -467,9 +467,11 @@
   .cat-fold {
     flex: 0 0 auto; width: 16px; height: 16px; display: grid; place-items: center;
     border: 0; border-radius: 4px; background: transparent; color: var(--text-3);
-    padding: 0; margin: 0 1px; transition: color .14s ease, background .14s ease;
+    padding: 0; margin: 0 1px; cursor: pointer; user-select: none;
+    transition: color .14s ease, background .14s ease;
   }
   .cat-fold:hover { background: var(--fill-strong); color: var(--text); }
+  .cat-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cat-fold svg { width: 13px; height: 13px; transition: transform .16s ease; }
   /* chevron 基础朝右；展开态朝下 = rotate(90deg)，折叠态朝右 = 不旋转 */
   .cat-fold svg { transform: rotate(90deg); }
@@ -2179,12 +2181,33 @@
     var info = findCat(name);
     return !!(info && info.node.collapsed);
   }
-  function toggleCollapse(name) {
+  function toggleCollapse(name, skipRender) {
     var info = findCat(name);
     if (!info || !info.node.children || !info.node.children.length) return;
     info.node.collapsed = !info.node.collapsed;
     saveCats();
-    renderNav();
+    if (!skipRender) renderNav();
+  }
+  // 展开某个分类及其所有祖先，保证新建/拖入的子分类立即可见
+  function expandAncestors(name) {
+    var info = findCat(name);
+    if (!info) return;
+    var cur = info.node;
+    var chain = [];
+    // 从目标向上追溯：先收集父链，再逐个展开（含目标自身）
+    var p = info.parentName;
+    while (p) {
+      var pi = findCat(p);
+      if (!pi) break;
+      chain.push(pi.node);
+      p = pi.parentName;
+    }
+    chain.push(cur);
+    var changed = false;
+    chain.forEach(function (n) {
+      if (n.collapsed) { n.collapsed = false; changed = true; }
+    });
+    if (changed) saveCats();
   }
   function catNames() {
     return flattenCats(catTree).map(function (x) { return x.name; });
@@ -2487,29 +2510,41 @@
 
       b.append(el('span', 'cat-name', name));
 
-      // 折叠箭头：仅父分类（有子项）显示，位于名称右侧；展开态朝下，折叠态朝右
+      // 折叠箭头：任意层级只要有子分类就显示（含子类的子类），位于名称右侧；展开朝下、折叠朝右
       var folded = isCollapsed(name);
       if (hasChildren(name)) {
-        var arrow = el('button', 'cat-fold' + (folded ? ' folded' : ''));
-        arrow.type = 'button';
+        var arrow = el('span', 'cat-fold' + (folded ? ' folded' : ''));
+        arrow.setAttribute('role', 'button');
+        arrow.tabIndex = 0;
         arrow.title = folded ? '展开子分类' : '折叠子分类';
         arrow.setAttribute('aria-label', (folded ? '展开 ' : '折叠 ') + name);
         arrow.setAttribute('aria-expanded', folded ? 'false' : 'true');
         arrow.innerHTML = ICONS.chevron;
+        var onFoldKey = function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.stopPropagation();
+            e.preventDefault();
+            toggleCollapse(name);
+          }
+        };
         arrow.addEventListener('click', function (e) {
           e.stopPropagation();
           e.preventDefault();
           toggleCollapse(name);
         });
+        arrow.addEventListener('keydown', onFoldKey);
         b.append(arrow);
       }
 
       b.append(el('span', 'cat-count', String(countForCat(name))));
+      b.title = hasChildren(name) ? '点击展开/收起并查看「' + name + '」' : '查看「' + name + '」';
       b.addEventListener('mouseenter', function () { schedulePreview(b, name); });
       b.addEventListener('mouseleave', scheduleHidePreview);
       b.addEventListener('click', function () {
         if (suppressNavClick) return;
         state.category = name;
+        // 点分类名字同样切换展开/收起，与点箭头走同一套逻辑
+        if (hasChildren(name)) toggleCollapse(name, true);
         render();
       });
 
@@ -2636,6 +2671,7 @@
     if (mode === 'inside') {
       t.node.children = t.node.children || [];
       t.node.children.push(node);
+      expandAncestors(target);
       saveCats(); render();
       toast('已把「' + src + '」移到「' + target + '」下作为子项');
     } else {
@@ -3183,6 +3219,8 @@
     if (pinfo) {
       pinfo.node.children = pinfo.node.children || [];
       pinfo.node.children.push(node);
+      // 子类下再建子类时，自动展开父链，保证新子分类立刻可见
+      expandAncestors(pid);
     } else {
       catTree.push(node);
     }

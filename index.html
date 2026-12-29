@@ -340,6 +340,7 @@
 
   .card-link { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
   .card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card.dragging { opacity: .4; }
 
   .card-actions {
     position: absolute; top: 7px; right: 7px; z-index: 2;
@@ -362,6 +363,8 @@
   .mini-btn.del:hover { background: var(--danger-soft); color: var(--danger); }
   .mini-btn.star:hover, .mini-btn.star.on { color: var(--star); }
   .mini-btn.star.on:hover { background: var(--accent-soft); }
+  .mini-btn.home:hover, .mini-btn.home.on { color: var(--accent); }
+  .mini-btn.home.on:hover { background: var(--accent-soft); }
 
   /* ---------- Pinned ---------- */
   .card.pinned { border-color: color-mix(in srgb, var(--star) 42%, var(--border)); }
@@ -512,9 +515,16 @@
   .cat-nav.dragging-cat .nav-drop-end { display: block; }
   .nav-drop-end.over { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
 
-  /* ---------- 首页：常用 Top 10 ---------- */
+  /* ---------- 首页：我的常用（手动自定义） ---------- */
   .home-hero { max-width: 1040px; margin: 0 auto; }
   .home-head { text-align: center; margin: 10px auto 24px; max-width: 640px; }
+  .home-actions { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .home-edit-btn {
+    display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 14px;
+    border: 1px solid var(--accent); border-radius: 980px; background: var(--accent-soft);
+    color: var(--accent-text); font-size: 12.5px; font-weight: 600; transition: all .16s ease;
+  }
+  .home-edit-btn:hover { background: var(--accent); color: #fff; }
   .home-title { margin: 0 0 8px; font-size: 26px; font-weight: 700; letter-spacing: -.028em; color: var(--text); display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
   .top-badge {
     display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 980px;
@@ -606,6 +616,29 @@
   .bg-upload:hover { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
   .bg-hint { margin-top: 10px; font-size: 11.5px; color: var(--text-3); }
   #bg-dialog .modal-head { justify-content: space-between; }
+
+  /* ---------- 自定义首页常用 ---------- */
+  #home-dialog { width: min(520px, 92vw); }
+  #home-dialog .modal-head { justify-content: space-between; }
+  .home-dialog-desc { margin: 0 0 14px; font-size: 12.5px; color: var(--text-2); line-height: 1.6; text-align: left; }
+  #home-search {
+    width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--border);
+    border-radius: 10px; background: var(--fill); color: var(--text); font-size: 13px; outline: none;
+  }
+  #home-search:focus { border-color: var(--accent); box-shadow: var(--ring); background: var(--surface); }
+  .home-select-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 2px 8px; font-size: 12px; color: var(--text-3); }
+  .home-pick-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 2px; }
+  .home-pick-row {
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px;
+    cursor: pointer; transition: background .14s ease; text-align: left;
+  }
+  .home-pick-row:hover { background: var(--hover); }
+  .home-pick-row input { accent-color: var(--accent); width: 15px; height: 15px; flex: 0 0 auto; cursor: pointer; }
+  .home-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text); }
+  .home-pick-cat { flex: 0 0 auto; font-size: 11px; color: var(--text-3); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home-empty { padding: 20px; text-align: center; font-size: 12.5px; color: var(--text-3); }
+  .form-check { display: flex; align-items: center; gap: 7px; text-align: left; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+  .form-check input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
 
   /* ---------- 分类悬停缩略图预览 ---------- */
   .cat-preview {
@@ -839,6 +872,7 @@
         <input id="f-tags" maxlength="100" placeholder="用逗号分隔" />
       </div>
     </div>
+    <label class="form-check" id="f-add-home-wrap"><input type="checkbox" id="f-add-home" checked /><span>同时加入首页「常用」</span></label>
     <div class="form-error" id="form-error" hidden></div>
     <div class="modal-foot">
       <button type="button" class="ghost-btn" id="btn-cancel">取消</button>
@@ -904,6 +938,27 @@
   <div class="bg-hint">图片保存在本浏览器中，可随时更换或删除</div>
 </dialog>
 
+<!-- 自定义首页常用 -->
+<dialog id="home-dialog" class="modal" aria-labelledby="home-dialog-title">
+  <div class="modal-head">
+    <h3 id="home-dialog-title">自定义首页常用</h3>
+    <button type="button" class="icon-btn" id="home-dialog-close" aria-label="关闭">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <p class="home-dialog-desc">勾选要在首页展示的工具。首页只展示这里选中的工具，不再自动按打开次数顶替；勾选顺序即为展示顺序。</p>
+  <input id="home-search" placeholder="搜索工具名称、分类或网址" autocomplete="off" />
+  <div class="home-select-head">
+    <span id="home-selected-count">已选 0 个</span>
+    <button type="button" class="group-action" id="home-clear">清空已选</button>
+  </div>
+  <div class="home-pick-list" id="home-pick-list"></div>
+  <div class="modal-foot">
+    <button type="button" class="ghost-btn" id="home-cancel">取消</button>
+    <button type="button" class="primary-btn" id="home-save">保存常用</button>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -911,7 +966,8 @@
   'use strict';
 
   var ALL = '全部';
-  var HOME = '__home__';           // 首页视图（常用 Top 10）
+  var HOME = '__home__';           // 首页视图（手动自定义的常用工具）
+  var HOME_KEY = 'toolbox:home:v1'; // 首页常用工具 id 列表（null 表示尚未自定义，用打开次数作初始种子）
   var ITEMS_KEY = 'toolbox:items:v10';
   var CATS_KEY = 'toolbox:cats:v1'; // 侧栏分类树：顺序 + 子项 + 自定义分类
   var THEME_KEY = 'toolbox:theme:v1';
@@ -1968,7 +2024,9 @@
     inbox: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>',
     move: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 13h6M12.5 10.5 15 13l-2.5 2.5"/></svg>',
     plusSm: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-    chevron: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>'
+    chevron: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
+    home: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>',
+    homeFill: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>'
   };
 
   /* ---------- DOM refs ---------- */
@@ -1982,8 +2040,9 @@
   var toolForm = $('#tool-form');
   var dialogTitle = $('#dialog-title');
   var formError = $('#form-error');
-  var fName = $('#f-name'), fUrl = $('#f-url'), fCat = $('#f-cat'), fDesc = $('#f-desc'), fIcon = $('#f-icon'), fTags = $('#f-tags');
+  var fName = $('#f-name'), fUrl = $('#f-url'), fCat = $('#f-cat'), fDesc = $('#f-desc'), fIcon = $('#f-icon'), fTags = $('#f-tags'), fAddHome = $('#f-add-home');
   var catList = $('#cat-list');
+  var homeDialog = $('#home-dialog'), homeSearch = $('#home-search'), homePickList = $('#home-pick-list'), homeSelectedCount = $('#home-selected-count');
   var confirmDialog = $('#confirm-dialog');
   var confirmMsg = $('#confirm-msg');
   var confirmOk = $('#confirm-ok');
@@ -2172,7 +2231,7 @@
   }
   function catPool(name) {
     if (name === ALL) return items.slice();
-    if (name === HOME) return topUsed(10);
+    if (name === HOME) return homeItems();
     var names = subtreeNames(name);
     return items.filter(function (it) { return names.indexOf(it.category) !== -1; });
   }
@@ -2227,8 +2286,62 @@
     } catch (e) {}
     return DEFAULT_ITEMS.map(normalizeItem).filter(Boolean);
   }
-  function persist() {
-    try { localStorage.setItem(ITEMS_KEY, JSON.stringify(items)); } catch (e) {}
+  // 事务式提交：先把新数据成功写入本地存储，再更新内存引用；失败则内存完全不变
+  function commitItems(nextItems) {
+    try {
+      localStorage.setItem(ITEMS_KEY, JSON.stringify(nextItems));
+    } catch (e) {
+      toast('保存失败：浏览器存储空间不足或不可用，改动未生效');
+      return false;
+    }
+    items = nextItems;
+    return true;
+  }
+  function persist() { return commitItems(items.slice()); }
+
+  /* ---------- 首页常用（手动自定义） ---------- */
+  function loadHomeIds() {
+    try {
+      var raw = localStorage.getItem(HOME_KEY);
+      if (raw === null) return null; // 尚未自定义，用打开次数作初始种子
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter(function (x) { return typeof x === 'string'; }) : null;
+    } catch (e) { return null; }
+  }
+  function saveHomeIds(ids) {
+    try {
+      localStorage.setItem(HOME_KEY, JSON.stringify(ids));
+      return true;
+    } catch (e) {
+      toast('保存常用失败：浏览器存储空间不足或不可用');
+      return false;
+    }
+  }
+  function homeItems() {
+    var ids = loadHomeIds();
+    if (ids === null) return topUsed(10);
+    var map = {};
+    items.forEach(function (it) { map[it.id] = it; });
+    var seen = {}, out = [];
+    ids.forEach(function (id) {
+      if (map[id] && !seen[id]) { seen[id] = true; out.push(map[id]); }
+    });
+    return out;
+  }
+  function isHomeItem(item) {
+    var ids = loadHomeIds();
+    if (ids === null) return topUsed(10).some(function (it) { return it.id === item.id; });
+    return ids.indexOf(item.id) !== -1;
+  }
+  function toggleHomeItem(item) {
+    var ids = loadHomeIds();
+    if (ids === null) ids = topUsed(10).map(function (it) { return it.id; });
+    var had = ids.indexOf(item.id) !== -1;
+    ids = had ? ids.filter(function (id) { return id !== item.id; }) : ids.concat([item.id]);
+    if (!saveHomeIds(ids)) return false;
+    render();
+    toast(had ? '已把「' + item.name + '」移出首页常用' : '已把「' + item.name + '」加入首页常用');
+    return true;
   }
 
   /* ---------- 使用记录（最近打开） ---------- */
@@ -2311,6 +2424,11 @@
   var suppressNavClick = false;
   var dragCat = null;
 
+  function isItemDrag(e) {
+    try {
+      return Array.prototype.indexOf.call((e.dataTransfer && e.dataTransfer.types) || [], 'text/toolbox-item') !== -1;
+    } catch (err) { return false; }
+  }
   function clearDropMarks() {
     var rows = navEl.querySelectorAll('.cat-row');
     for (var i = 0; i < rows.length; i++) {
@@ -2340,7 +2458,7 @@
   function renderNav() {
     hidePreview();
     navEl.innerHTML = '';
-    var top = topUsed(10);
+    var top = homeItems();
     // 首页「常用」与「全部」
     [{ key: HOME, label: '常用', count: top.length }, { key: ALL, label: ALL, count: items.length }].forEach(function (s) {
       var b = el('button', 'cat-btn' + (state.category === s.key ? ' active' : ''));
@@ -2422,6 +2540,12 @@
         setTimeout(function () { suppressNavClick = false; }, 30);
       });
       row.addEventListener('dragover', function (e) {
+        if (isItemDrag(e)) {
+          e.preventDefault();
+          try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+          row.classList.add('drop-inside');
+          return;
+        }
         if (!dragCat || dragCat === name) return;
         if (isDescendant(dragCat, name)) return; // 不能拖进自己的子项里
         e.preventDefault();
@@ -2444,6 +2568,16 @@
         }
       });
       row.addEventListener('drop', function (e) {
+        if (isItemDrag(e)) {
+          e.preventDefault();
+          e.stopPropagation();
+          row.classList.remove('drop-before', 'drop-after', 'drop-inside');
+          row._dropMode = null;
+          var draggedId = e.dataTransfer.getData('text/toolbox-item');
+          var dragged = items.filter(function (x) { return x.id === draggedId; })[0];
+          if (dragged) moveItemTo(dragged, name);
+          return;
+        }
         if (!dragCat || dragCat === name) return;
         e.preventDefault();
         e.stopPropagation();
@@ -2558,7 +2692,7 @@
 
     previewEl.innerHTML = '';
     var head = el('div', 'pv-head');
-    var label = cat === HOME ? '常用 · Top 10' : catPath(cat);
+    var label = cat === HOME ? '我的常用' : catPath(cat);
     head.append(el('span', 'pv-title', label), el('span', 'pv-count', pool.length + ' 个工具'));
     var grid = el('div', 'pv-grid');
     picks.forEach(function (it) {
@@ -2629,8 +2763,10 @@
   }
 
   function togglePin(item) {
-    item.pinned = !item.pinned;
-    persist();
+    var next = items.map(function (x) {
+      return x.id === item.id ? Object.assign({}, x, { pinned: !x.pinned }) : x;
+    });
+    if (!commitItems(next)) return;
     render();
     toast(item.pinned ? '已置顶「' + item.name + '」' : '已取消置顶「' + item.name + '」');
   }
@@ -2638,9 +2774,22 @@
   function createCard(item, opts) {
     opts = opts || {};
     var card = el('div', 'card' + (item.pinned ? ' pinned' : '') + (opts.rank ? ' top-card' : ''));
+    card.draggable = true;
+    card.dataset.itemId = item.id;
+    card.addEventListener('dragstart', function (e) {
+      if (!e.dataTransfer) return;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/toolbox-item', item.id);
+      e.dataTransfer.setData('text/plain', item.id);
+      card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', function () {
+      card.classList.remove('dragging');
+      clearDropMarks();
+    });
     if (opts.rank) {
       var rank = el('span', 'rank' + (opts.rank <= 3 ? ' top3' : ''), String(opts.rank));
-      rank.title = '常用排名第 ' + opts.rank;
+      rank.title = '我的常用第 ' + opts.rank + ' 位';
       card.append(rank);
     }
     card.append(createIcon(item));
@@ -2659,6 +2808,19 @@
     }
 
     var actions = el('div', 'card-actions');
+    var inHome = isHomeItem(item);
+    var homeBtn = el('button', 'mini-btn home' + (inHome ? ' on' : ''));
+    homeBtn.type = 'button';
+    homeBtn.title = inHome ? '从首页常用移出' : '加入首页常用';
+    homeBtn.setAttribute('aria-label', (inHome ? '从首页常用移出 ' : '加入首页常用 ') + item.name);
+    homeBtn.setAttribute('aria-pressed', inHome ? 'true' : 'false');
+    homeBtn.innerHTML = inHome ? ICONS.homeFill : ICONS.home;
+    homeBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleHomeItem(item);
+    });
+
     var pinBtn = el('button', 'mini-btn star' + (item.pinned ? ' on' : ''));
     pinBtn.type = 'button';
     pinBtn.title = item.pinned ? '取消置顶' : '置顶到首页';
@@ -2703,13 +2865,15 @@
       e.stopPropagation();
       askConfirm('确定要删除「' + item.name + '」吗？此操作无法撤销。', '删除').then(function (ok) {
         if (!ok) return;
-        items = items.filter(function (i) { return i.id !== item.id; });
-        persist();
+        var next = items.filter(function (i) { return i.id !== item.id; });
+        if (!commitItems(next)) return;
+        var ids = loadHomeIds();
+        if (ids && ids.indexOf(item.id) !== -1) saveHomeIds(ids.filter(function (id) { return id !== item.id; }));
         render();
         toast('已删除「' + item.name + '」');
       });
     });
-    actions.append(pinBtn, moveBtn, editBtn, delBtn);
+    actions.append(homeBtn, pinBtn, moveBtn, editBtn, delBtn);
     card.append(actions);
 
     var link = el('a', 'card-link');
@@ -2841,25 +3005,32 @@
   }
 
   function renderHomeView() {
-    var top = topUsed(10);
+    var top = homeItems();
     var section = el('section', 'group home-hero');
     var head = el('div', 'home-head');
     var title = el('h2', 'home-title');
-    title.append(document.createTextNode('常用网址'), el('span', 'top-badge', 'Top ' + top.length));
+    title.append(document.createTextNode('我的常用'), el('span', 'top-badge', top.length + ' 个'));
     head.append(title);
-    var sub = usedCount() >= top.length
-      ? '按打开次数自动排序，打开越多越靠前'
-      : '按打开次数自动排序 · 记录不足时由置顶与靠前的工具补足';
-    head.append(el('p', 'home-sub', sub));
+    head.append(el('p', 'home-sub', '只展示你手动选定的工具，按自定义顺序排列 · 不再按打开次数自动顶替'));
+    var actions = el('div', 'home-actions');
+    var editBtn = el('button', 'home-edit-btn');
+    editBtn.type = 'button';
+    editBtn.innerHTML = ICONS.home + '<span>自定义常用</span>';
+    editBtn.addEventListener('click', openHomeDialog);
     var more = el('button', 'home-more', '查看全部 ' + items.length + ' 个工具 →');
     more.type = 'button';
     more.addEventListener('click', function () { state.category = ALL; render(); });
-    head.append(more);
+    actions.append(editBtn, more);
+    head.append(actions);
     section.append(head);
-    var grid = el('div', 'grid top-grid');
-    top.forEach(function (it, i) { grid.append(createCard(it, { rank: i + 1, showCat: true })); });
-    section.append(grid);
-    section.append(el('p', 'home-hint', '打开越多排名越靠前 · 卡片右上角文件夹图标可把网址移到别的分类 · 左侧分类可拖动排序，拖到另一个分类中间会成为它的子项'));
+    if (top.length) {
+      var grid = el('div', 'grid top-grid');
+      top.forEach(function (it, i) { grid.append(createCard(it, { rank: i + 1, showCat: true })); });
+      section.append(grid);
+    } else {
+      section.append(el('p', 'home-hint', '常用列表还是空的。点上方「自定义常用」勾选工具，或在任意卡片上点房子图标加入。'));
+    }
+    section.append(el('p', 'home-hint', '卡片右上角：房子图标加入/移出常用，文件夹图标移动到分类 · 也可以直接把卡片拖到左侧分类 · 左侧分类可拖动排序，拖到另一个分类中间成为子项'));
     contentEl.append(section);
   }
 
@@ -2924,13 +3095,24 @@
     window.addEventListener('resize', closeMoveMenu);
     window.addEventListener('scroll', onMoveMenuScroll, true);
   }
+  // 原子移动：先构造副本并确认写入成功，再切换内存；失败则源分类里的工具完整保留
   function moveItemTo(item, target) {
-    if (!item || item.category === target) return;
+    if (!item || !target || item.category === target) return false;
+    if (categoryList().indexOf(target) === -1 && !findCat(target)) {
+      toast('移动失败：目标分类「' + target + '」不存在，原分类未改动');
+      return false;
+    }
     var old = item.category;
-    item.category = target;
-    persist();
+    var next = items.map(function (x) {
+      return x.id === item.id ? Object.assign({}, x, { category: target }) : x;
+    });
+    if (!commitItems(next)) {
+      toast('移动失败，「' + item.name + '」仍保留在「' + old + '」');
+      return false;
+    }
     render();
     toast('已把「' + item.name + '」从「' + old + '」移到「' + target + '」');
+    return true;
   }
 
   /* ---------- 分类：新建 / 重命名 / 删除 ---------- */
@@ -2981,11 +3163,14 @@
       if (name === catRenaming) { catDialog.close(); return; }
       if (existing) { showCatError('已存在同名分类「' + name + '」'); cName.focus(); return; }
       var oldName = catRenaming;
-      findCat(oldName).node.name = name;
-      items.forEach(function (it) { if (it.category === oldName) it.category = name; });
-      if (state.category === oldName) state.category = name;
-      persist();
+      var nodeRef = findCat(oldName).node;
+      var next = items.map(function (it) {
+        return it.category === oldName ? Object.assign({}, it, { category: name }) : it;
+      });
+      if (!commitItems(next)) { showCatError('保存失败，重命名未生效'); return; }
+      nodeRef.name = name;
       saveCats();
+      if (state.category === oldName) state.category = name;
       catDialog.close();
       render();
       toast('已把「' + oldName + '」重命名为「' + name + '」');
@@ -3032,6 +3217,8 @@
     fDesc.value = item ? item.desc : '';
     fIcon.value = item ? item.icon : '';
     fTags.value = item && item.tags ? item.tags.join(', ') : '';
+    fAddHome.checked = !item;
+    $('#f-add-home-wrap').hidden = !!item;
     formError.hidden = true;
     formError.textContent = '';
     catList.innerHTML = '';
@@ -3064,21 +3251,31 @@
       tags: fTags.value.split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean)
     };
     var wasEditing = !!editingId;
+    var added = Object.assign({ id: editingId || newId() }, data);
+    var next;
     if (editingId) {
       var idx = items.findIndex(function (i) { return i.id === editingId; });
-      if (idx > -1) {
-        items[idx] = Object.assign({}, items[idx], data);
-      } else {
-        items.push(Object.assign({ id: newId() }, data));
-      }
+      next = items.slice();
+      if (idx > -1) next[idx] = Object.assign({}, items[idx], data);
+      else next.push(added);
     } else {
-      items.push(Object.assign({ id: newId() }, data));
+      next = items.concat([added]);
     }
-    persist();
+    if (!commitItems(next)) {
+      showFormError('保存失败：浏览器存储空间不足或不可用，改动未生效，请重试');
+      return;
+    }
+    if (!wasEditing && fAddHome.checked) {
+      var ids = loadHomeIds();
+      if (ids === null) ids = topUsed(10).map(function (it) { return it.id; });
+      if (ids.indexOf(added.id) === -1) saveHomeIds(ids.concat([added.id]));
+    }
     toolDialog.close();
     editingId = null;
+    // 新增后若当前首页看不到它，自动切到新工具所在分类，避免误以为“添加失败”
+    if (!wasEditing && state.category === HOME && !isHomeItem(added)) state.category = category;
     render();
-    toast(wasEditing ? '已保存修改' : '已添加「' + name + '」');
+    toast(wasEditing ? '已保存修改' : '已添加「' + name + '」到「' + category + '」');
   });
   $('#btn-cancel').addEventListener('click', function () { toolDialog.close(); });
   $('#dialog-close').addEventListener('click', function () { toolDialog.close(); });
@@ -3136,16 +3333,17 @@
       var incoming = data.map(normalizeItem).filter(Boolean);
       var seen = {};
       items.forEach(function (i) { seen[i.url.toLowerCase()] = true; });
+      var next = items.slice();
       var added = 0;
       incoming.forEach(function (it) {
         var k = it.url.toLowerCase();
         if (seen[k]) return;
         seen[k] = true;
         it.id = newId();
-        items.push(it);
+        next.push(it);
         added++;
       });
-      persist();
+      if (!commitItems(next)) return;
       render();
       toast('已导入 ' + incoming.length + ' 个 · 新增 ' + added + ' 个');
     }).catch(function () {
@@ -3158,6 +3356,7 @@
       if (!ok) return;
       try { localStorage.removeItem(ITEMS_KEY); } catch (e) {}
       try { localStorage.removeItem(CATS_KEY); } catch (e) {}
+      try { localStorage.removeItem(HOME_KEY); } catch (e) {}
       items = loadItems();
       catTree = loadCats();
       state.category = HOME;
@@ -3166,6 +3365,71 @@
       render();
       toast('已恢复默认工具清单');
     });
+  });
+
+  /* ---------- 自定义首页常用（勾选 + 顺序） ---------- */
+  var homeDraft = [];
+  function renderHomePickList() {
+    var q = homeSearch.value.trim().toLowerCase();
+    var tokens = q ? q.split(/\s+/) : [];
+    var list = items.filter(function (it) {
+      if (!tokens.length) return true;
+      var hay = (it.name + ' ' + it.desc + ' ' + it.category + ' ' + (it.tags || []).join(' ') + ' ' + it.url).toLowerCase();
+      return tokens.every(function (t) { return hay.indexOf(t) !== -1; });
+    });
+    var pos = {};
+    homeDraft.forEach(function (id, i) { pos[id] = i; });
+    list.sort(function (a, b) {
+      var pa = pos[a.id], pb = pos[b.id];
+      if (pa !== undefined && pb !== undefined) return pa - pb;
+      if (pa !== undefined) return -1;
+      if (pb !== undefined) return 1;
+      return 0;
+    });
+    homePickList.innerHTML = '';
+    if (!list.length) {
+      homePickList.append(el('div', 'home-empty', '没有匹配的工具'));
+    } else {
+      list.forEach(function (it) {
+        var row = el('label', 'home-pick-row');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = pos[it.id] !== undefined;
+        cb.addEventListener('change', function () {
+          if (cb.checked) {
+            if (homeDraft.indexOf(it.id) === -1) homeDraft.push(it.id);
+          } else {
+            homeDraft = homeDraft.filter(function (id) { return id !== it.id; });
+          }
+          homeSelectedCount.textContent = '已选 ' + homeDraft.length + ' 个';
+        });
+        row.append(cb, el('span', 'home-pick-name', it.name), el('span', 'home-pick-cat', catPath(it.category)));
+        homePickList.append(row);
+      });
+    }
+    homeSelectedCount.textContent = '已选 ' + homeDraft.length + ' 个';
+  }
+  function openHomeDialog() {
+    var ids = loadHomeIds();
+    homeDraft = (ids === null ? topUsed(10).map(function (it) { return it.id; }) : ids.slice());
+    homeSearch.value = '';
+    renderHomePickList();
+    homeDialog.showModal();
+    homeSearch.focus();
+  }
+  function closeHomeDialog() { homeDialog.close(); }
+  $('#home-dialog-close').addEventListener('click', closeHomeDialog);
+  $('#home-cancel').addEventListener('click', closeHomeDialog);
+  $('#home-clear').addEventListener('click', function () { homeDraft = []; renderHomePickList(); });
+  homeSearch.addEventListener('input', renderHomePickList);
+  $('#home-save').addEventListener('click', function () {
+    var valid = {};
+    items.forEach(function (it) { valid[it.id] = true; });
+    homeDraft = homeDraft.filter(function (id) { return valid[id]; });
+    if (!saveHomeIds(homeDraft)) return;
+    homeDialog.close();
+    render();
+    toast('已更新首页常用（' + homeDraft.length + ' 个）');
   });
 
   /* ---------- Background / 图片主题 ---------- */

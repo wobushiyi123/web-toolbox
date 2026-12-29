@@ -5,13 +5,15 @@
 ## 访问地址
 
 - GitHub 仓库：https://github.com/wobushiyi123/web-toolbox
-- 阿里云（ECS + Nginx 静态托管）：https://toolbox.wangtiehan.cn/
+- 前台（只读展示全部工具 + 背景上传/切换）：https://toolbox.wangtiehan.cn/
+- 管理后台（Nginx Basic Auth 保护）：https://toolbox.wangtiehan.cn/admin/
 
 ## 特性
 
-- 单文件 `index.html`，原生 HTML/CSS/JS，零外部依赖，可直接双击打开或静态托管
-- **浏览 / 管理分离**：默认进入纯浏览模式，只保留搜索、分类浏览与折叠、打开工具、背景与主题切换；所有新增、编辑、删除、分类维护、导入导出、恢复默认、自定义常用等管理操作统一收进右上角「管理后台」，点「退出管理」回到浏览模式
-- **管理后台**：提供工具总数/分类数/首页常用概览，以及添加工具、新建分类、自定义常用、导出 JSON、导入合并、恢复默认六个快捷入口；下方为「工具管理」（按左侧分类筛选、搜索、加入/移出常用、置顶、移动、编辑、删除，新添加的工具优先显示在列表前）与「分类管理」（新建子分类、重命名、删除）；管理模式下侧栏分类可拖拽排序/嵌套、卡片可拖拽移动到分类
+- 原生 HTML/CSS/JS，零前端外部依赖；单一源码 `index.html` 经 `build.py` 生成前台只读版与管理后台版
+- **前台 / 后台分离**：
+  - 前台 `https://toolbox.wangtiehan.cn/`：默认展示全部 1022 个工具，支持分类浏览/搜索与背景上传、切换背景、深浅主题；不提供任何新增、编辑、导入导出或管理入口
+  - 后台 `https://toolbox.wangtiehan.cn/admin/`：Nginx Basic Auth 鉴权后直接进入管理面板，保留全部管理功能（工具增删改、分类拖拽排序/嵌套、自定义常用、12 小时点击排名、导入导出、恢复默认），并新增「发布到前台」将当前工具与分类同步到公开首页
 - 首页「我的常用」：完全手动自定义，勾选/顺序由你决定（首次未自定义时按打开次数取前 10 作初始种子）；在管理后台可批量搜索勾选与排序，添加工具时默认勾选「同时加入首页常用」，添加后立即可见
 - 实时搜索（空格分词 AND，匹配名称/描述/分类/标签/域名），快捷键 `/` 与 `Ctrl+K`
 - 侧栏分类：任意层级只要有子分类就显示折叠箭头（展开朝下、折叠朝右，状态持久化），点箭头只折叠/展开，点分类名字同时选中并折叠/展开；新建或拖入子分类时自动展开父链保证可见；悬停分类可预览前 8 个工具缩略卡片
@@ -27,41 +29,36 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `index.html` | 全部页面、样式、逻辑与 1022 条数据 |
+| `index.html` | 单一源码（管理后台版），含全部页面、样式、逻辑与 1022 条数据 |
+| `build.py` | 由源码生成 `dist/index.html`（前台只读）、`dist/admin/index.html`（后台）与 `dist/api/published.json` |
+| `server.js` | 发布数据服务（Node 16 零依赖，仅监听 `127.0.0.1:3299`） |
+| `toolbox.conf` | Nginx 站点配置（`/admin/` 与 `POST /api/publish` 启用 Basic Auth） |
+| `toolbox-publish.service` | systemd 单元，托管 `server.js` |
 | `icon.svg` | 应用图标源文件（蓝色渐变底 + 四色渐变方块） |
 | `assets/bg-default.jpg` | 默认背景图（可替换） |
 
 ## 本地使用
 
-直接双击打开 `index.html` 即可，无需构建。数据改动会保存在浏览器本地。
-
-- 导出：底部「导出」按钮下载 JSON 备份
-- 导入：底部「导入」按钮选择 JSON，合并进现有清单
-- 清空：底部「恢复默认」回到内置的 1022 条
+```bash
+python build.py
+```
+直接双击 `dist/index.html`（前台）或 `dist/admin/index.html`（后台）即可，无需后端；后台数据改动保存在浏览器本地，点「发布到前台」后写入 `/var/lib/toolbox/published.json` 供所有访客读取。
 
 ## 部署到服务器
 
 ```bash
-# 示例：上传到 Nginx 静态目录（含背景图）
-scp index.html root@<服务器IP>:/opt/toolbox/index.html
-scp -r assets root@<服务器IP>:/opt/toolbox/
+python build.py
+# 上传 dist/index.html -> /opt/toolbox/index.html
+# 上传 dist/admin/index.html -> /opt/toolbox/admin/index.html
+# 上传 server.js -> /opt/toolbox/server.js
+# 上传 toolbox-publish.service -> /etc/systemd/system/toolbox-publish.service
+# 上传 toolbox.conf -> /etc/nginx/conf.d/toolbox.conf
+# 上传 dist/api/published.json -> /var/lib/toolbox/published.json
+systemctl daemon-reload && systemctl enable --now toolbox-publish
+nginx -t && systemctl reload nginx
 ```
 
-Nginx 站点配置：
-
-```nginx
-server {
-    listen 80;
-    server_name _;
-    root /opt/toolbox;
-    index index.html;
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-    gzip on;
-    gzip_types text/html;
-}
-```
+管理员账号密码由 Nginx `auth_basic_user_file /etc/nginx/.toolbox_admin.htpasswd` 管理（不写入仓库），可用 `openssl passwd -apr1` 生成后更新；Nginx worker 需对该文件有读权限（建议 `root:nginx 640`）。
 
 ## 数据来源
 

@@ -789,6 +789,7 @@
   }
   body.admin-mode .admin-btn:hover { background: var(--accent-hover); }
   body.admin-mode .search-wrap { display: none; }
+  body.public-mode #btn-admin { display: none !important; }
 
   .admin-shell { max-width: 1100px; margin: 0 auto; }
   .admin-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 8px 0 20px; }
@@ -1048,6 +1049,7 @@
 (function () {
   'use strict';
 
+  var SITE_MODE = 'admin';         // 构建时替换：'public' = 前台只读展示；'admin' = 管理后台
   var ALL = '全部';
   var HOME = '__home__';           // 首页视图（手动自定义的常用工具）
   var HOME_KEY = 'toolbox:home:v1'; // 首页常用工具 id 列表（null 表示尚未自定义，用打开次数作初始种子）
@@ -2111,7 +2113,8 @@
     plusSm: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     chevron: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
     home: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>',
-    homeFill: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>'
+    homeFill: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>',
+    publish: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'
   };
 
   /* ---------- DOM refs ---------- */
@@ -2148,8 +2151,9 @@
   var confirmResolve = null;
   var toastTimer = null;
   var seq = 0;
-  var items = loadItems();
-  var catTree = loadCats();
+  var items = SITE_MODE === 'public' ? DEFAULT_ITEMS.map(normalizeItem).filter(Boolean) : loadItems();
+  var catTree = SITE_MODE === 'public' ? defaultTree() : loadCats();
+  function canEdit() { return SITE_MODE === 'admin' && state.admin; }
 
   /* ---------- Utils ---------- */
   function el(tag, cls, text) {
@@ -2236,6 +2240,7 @@
     return defaultTree();
   }
   function saveCats() {
+    if (!canEdit()) return;
     try { localStorage.setItem(CATS_KEY, JSON.stringify(catTree)); } catch (e) {}
   }
   function flattenCats(arr, depth, out) {
@@ -2394,6 +2399,7 @@
   }
   // 事务式提交：先把新数据成功写入本地存储，再更新内存引用；失败则内存完全不变
   function commitItems(nextItems) {
+    if (!canEdit()) return false;
     try {
       localStorage.setItem(ITEMS_KEY, JSON.stringify(nextItems));
     } catch (e) {
@@ -2415,6 +2421,7 @@
     } catch (e) { return null; }
   }
   function saveHomeIds(ids) {
+    if (!canEdit()) return false;
     try {
       localStorage.setItem(HOME_KEY, JSON.stringify(ids));
       return true;
@@ -2573,6 +2580,8 @@
     var names = catNames();
     if (state.category !== ALL && state.category !== HOME && names.indexOf(state.category) === -1) state.category = HOME;
     document.body.classList.toggle('admin-mode', state.admin);
+    document.body.classList.toggle('public-mode', SITE_MODE === 'public');
+    if (SITE_MODE === 'public') state.admin = false;
     var adminBtn = $('#btn-admin');
     if (adminBtn) {
       var lbl = adminBtn.querySelector('.btn-label');
@@ -2623,8 +2632,11 @@
     hidePreview();
     navEl.innerHTML = '';
     var top = homeItems();
-    // 首页「常用」与「全部」
-    [{ key: HOME, label: '常用', count: top.length }, { key: ALL, label: ALL, count: items.length }].forEach(function (s) {
+    // 首页「常用」与「全部」（前台只读展示全部工具，不显示常用入口）
+    var quickNav = SITE_MODE === 'public'
+      ? [{ key: ALL, label: ALL, count: items.length }]
+      : [{ key: HOME, label: '常用', count: top.length }, { key: ALL, label: ALL, count: items.length }];
+    quickNav.forEach(function (s) {
       var b = el('button', 'cat-btn' + (state.category === s.key ? ' active' : ''));
       b.type = 'button';
       b.append(el('span', 'cat-name', s.label));
@@ -3071,6 +3083,7 @@
     link.rel = 'noopener noreferrer';
     link.setAttribute('aria-label', item.name + '（在新标签页打开）');
     link.addEventListener('click', function () {
+      if (SITE_MODE === 'public') return;
       recordOpen(item.id);
       // 分类视图保持 12 小时快照不跳动，仅就地更新点击次数徽标；首页/全部视图刷新「最近打开」
       setTimeout(function () {
@@ -3135,7 +3148,7 @@
     // 首页「我的常用」：没有搜索词时展示
     if (isHome && !tokens.length) {
       if (!items.length) {
-        contentEl.append(emptyState('还没有任何工具', state.admin ? '在管理后台点击“添加工具”，开始整理你的收藏' : '进入右上角“管理后台”可添加工具', state.admin ? '添加工具' : null, function () { openForm(null); }));
+        contentEl.append(emptyState('还没有任何工具', SITE_MODE === 'public' ? '暂无可展示的工具' : (state.admin ? '在管理后台点击“添加工具”，开始整理你的收藏' : '进入右上角“管理后台”可添加工具'), state.admin ? '添加工具' : null, function () { openForm(null); }));
         return;
       }
       renderHomeView();
@@ -3151,26 +3164,27 @@
           searchInput.focus();
         }));
       } else if (cat !== ALL) {
-        contentEl.append(emptyState('这个分类还是空的', state.admin ? '在管理后台点击“添加工具”，或把卡片拖到左侧分类' : '进入右上角“管理后台”可添加工具', state.admin ? '添加工具' : null, function () { openForm(null); }));
+        contentEl.append(emptyState('这个分类还是空的', SITE_MODE === 'public' ? '这个分类暂时没有工具' : (state.admin ? '在管理后台点击“添加工具”，或把卡片拖到左侧分类' : '进入右上角“管理后台”可添加工具'), state.admin ? '添加工具' : null, function () { openForm(null); }));
       } else {
-        contentEl.append(emptyState('还没有任何工具', state.admin ? '在管理后台点击“添加工具”，开始整理你的收藏' : '进入右上角“管理后台”可添加工具', state.admin ? '添加工具' : null, function () { openForm(null); }));
+        contentEl.append(emptyState('还没有任何工具', SITE_MODE === 'public' ? '暂无可展示的工具' : (state.admin ? '在管理后台点击“添加工具”，开始整理你的收藏' : '进入右上角“管理后台”可添加工具'), state.admin ? '添加工具' : null, function () { openForm(null); }));
       }
       return;
     }
 
+    var isPublic = SITE_MODE === 'public';
     var groups = [];
     if (cat !== ALL) {
       var subs = subtreeNames(cat);
       if (subs.length === 1) {
-        groups.push([catPath(cat), byUsage(list), '', true]);
+        groups.push([catPath(cat), isPublic ? list : byUsage(list), '', !isPublic]);
       } else {
         subs.forEach(function (nm) {
           var arr = list.filter(function (it) { return it.category === nm; });
-          if (arr.length) groups.push([catPath(nm), byUsage(arr), '', true]);
+          if (arr.length) groups.push([catPath(nm), isPublic ? arr : byUsage(arr), '', !isPublic]);
         });
       }
     } else {
-      if (!tokens.length) {
+      if (!isPublic && !tokens.length) {
         // 「全部」视图的快捷分组（置顶 / 最近打开）：只做快捷入口，分类分组里仍保留原条目
         var pinned = list.filter(function (it) { return it.pinned; });
         if (pinned.length) groups.push(['置顶', pinned, '', false]);
@@ -3179,7 +3193,7 @@
       }
       catNames().forEach(function (nm) {
         var arr = list.filter(function (it) { return it.category === nm; });
-        if (arr.length) groups.push([catPath(nm), byUsage(arr), '', true]);
+        if (arr.length) groups.push([catPath(nm), isPublic ? arr : byUsage(arr), '', !isPublic]);
       });
     }
 
@@ -3357,7 +3371,7 @@
 
     var head = el('div', 'admin-head');
     var h = el('div');
-    h.append(el('div', 'admin-title', '管理后台'), el('div', 'admin-sub', '新增与编辑工具、管理分类与首页常用、导入导出及恢复默认，均在此处操作'));
+    h.append(el('div', 'admin-title', '管理后台'), el('div', 'admin-sub', '新增与编辑工具、管理分类与首页常用、导入导出、恢复默认及发布到前台，均在此处操作'));
     var statsBox = el('div', 'admin-stats');
     [
       [items.length, '工具总数'],
@@ -3379,6 +3393,7 @@
       adminTile(ICONS.home, '自定义常用', '设定首页常用与顺序', openHomeDialog),
       adminTile(ICONS.edit, '导出数据', '下载全部工具 JSON', doExport),
       adminTile(ICONS.inbox, '导入数据', '从 JSON 合并导入', doImport),
+      adminTile(ICONS.publish, '发布到前台', '把当前工具与分类同步到公开首页', doPublish),
       adminTile(ICONS.trash, '恢复默认', '清空改动还原初始清单', doReset, true)
     );
     shell.append(tiles);
@@ -3705,6 +3720,7 @@
 
   /* ---------- Import / Export / Reset（仅管理后台调用） ---------- */
   function doExport() {
+    if (!canEdit()) return;
     var blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -3719,7 +3735,7 @@
     toast('已导出 ' + items.length + ' 个工具');
   }
 
-  function doImport() { fileInput.click(); }
+  function doImport() { if (canEdit()) fileInput.click(); }
   fileInput.addEventListener('change', function () {
     var file = fileInput.files && fileInput.files[0];
     fileInput.value = '';
@@ -3751,6 +3767,7 @@
   });
 
   function doReset() {
+    if (!canEdit()) return;
     askConfirm('将清除你添加和修改过的全部工具，恢复为默认清单。确定继续吗？', '恢复默认').then(function (ok) {
       if (!ok) return;
       try { localStorage.removeItem(ITEMS_KEY); } catch (e) {}
@@ -3764,6 +3781,23 @@
       searchInput.value = '';
       render();
       toast('已恢复默认工具清单');
+    });
+  }
+
+  // 将后台当前工具与分类发布到前台静态数据（需管理员鉴权）
+  function doPublish() {
+    if (!canEdit()) return;
+    fetch('/api/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: items, cats: catTree, home: loadHomeIds(), at: Date.now() })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function () {
+      toast('已发布 ' + items.length + ' 个工具到前台');
+    }).catch(function () {
+      toast('发布失败：请确认已登录管理员账号');
     });
   }
 
@@ -3970,7 +4004,30 @@
   });
 
   /* ---------- Init ---------- */
-  render();
+  function applyPublished(data) {
+    if (!data || !Array.isArray(data.items)) return false;
+    var norm = data.items.map(normalizeItem).filter(Boolean);
+    if (!norm.length) return false;
+    items = norm;
+    if (Array.isArray(data.cats)) catTree = normalizeTree(data.cats);
+    return true;
+  }
+  function boot() {
+    if (SITE_MODE === 'public') {
+      state.admin = false;
+      state.category = ALL;
+      document.body.classList.add('public-mode');
+      fetch('/api/published.json', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { applyPublished(d); })
+        .catch(function () {})
+        .then(function () { render(); });
+    } else {
+      state.admin = true;
+      render();
+    }
+  }
+  boot();
   // 页面长时间打开时，跨过 12 小时边界自动按点击重算一次排名
   setInterval(function () {
     var r = loadRank();

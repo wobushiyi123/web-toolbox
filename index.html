@@ -188,7 +188,7 @@
   .cat-nav::-webkit-scrollbar-track { background: transparent; }
   .cat-nav::-webkit-scrollbar-thumb { background: var(--fill-strong); border-radius: 999px; }
   .cat-btn {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    display: flex; align-items: center; gap: 6px;
     width: 100%; padding: 6px 10px; border: 0; border-radius: 8px;
     background: transparent; color: var(--text); font-size: 13px; font-weight: 500;
     text-align: left; letter-spacing: -.005em;
@@ -199,8 +199,8 @@
     background: var(--accent); color: var(--on-accent); font-weight: 600;
     box-shadow: 0 1px 2px rgba(0, 102, 255, .32), inset 0 1px 0 rgba(255, 255, 255, .18);
   }
-  .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-  .cat-count { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; flex: 0 0 auto; font-weight: 500; }
+  .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+  .cat-count { margin-left: auto; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; flex: 0 0 auto; font-weight: 500; }
   .cat-btn.active .cat-count { color: inherit; opacity: .84; }
 
   .side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -460,15 +460,17 @@
   .cat-row[data-depth="1"] .cat-btn { padding-left: 26px; }
   .cat-row[data-depth="2"] .cat-btn { padding-left: 38px; }
   .cat-row[data-depth="3"] .cat-btn { padding-left: 50px; }
-  /* 折叠箭头：位于 cat-btn 内部名称前 */
+  /* 折叠箭头：位于名称右侧；展开态朝下，折叠态朝右 */
   .cat-fold {
-    flex: 0 0 auto; width: 18px; height: 18px; display: grid; place-items: center;
-    border: 0; border-radius: 5px; background: transparent; color: var(--text-3);
-    padding: 0; margin-right: 2px; transition: color .14s ease, background .14s ease;
+    flex: 0 0 auto; width: 16px; height: 16px; display: grid; place-items: center;
+    border: 0; border-radius: 4px; background: transparent; color: var(--text-3);
+    padding: 0; margin: 0 1px; transition: color .14s ease, background .14s ease;
   }
   .cat-fold:hover { background: var(--fill-strong); color: var(--text); }
-  .cat-fold svg { transition: transform .16s ease; }
-  .cat-fold.folded svg { transform: rotate(-90deg); }
+  .cat-fold svg { width: 13px; height: 13px; transition: transform .16s ease; }
+  /* chevron 基础朝右；展开态朝下 = rotate(90deg)，折叠态朝右 = 不旋转 */
+  .cat-fold svg { transform: rotate(90deg); }
+  .cat-fold.folded svg { transform: rotate(0deg); }
   .cat-row.active .cat-fold { color: rgba(255, 255, 255, .9); }
   .cat-row.active .cat-fold:hover { background: rgba(255, 255, 255, .22); color: #fff; }
   .cat-row[data-depth="1"]::before,
@@ -2365,7 +2367,9 @@
       var b = el('button', 'cat-btn' + (active ? ' active' : ''));
       b.type = 'button';
 
-      // 折叠箭头：仅父分类（有子项）显示，放在名称前
+      b.append(el('span', 'cat-name', name));
+
+      // 折叠箭头：仅父分类（有子项）显示，位于名称右侧；展开态朝下，折叠态朝右
       var folded = isCollapsed(name);
       if (hasChildren(name)) {
         var arrow = el('button', 'cat-fold' + (folded ? ' folded' : ''));
@@ -2382,7 +2386,7 @@
         b.append(arrow);
       }
 
-      b.append(el('span', 'cat-name', name), el('span', 'cat-count', String(countForCat(name))));
+      b.append(el('span', 'cat-count', String(countForCat(name))));
       b.addEventListener('mouseenter', function () { schedulePreview(b, name); });
       b.addEventListener('mouseleave', scheduleHidePreview);
       b.addEventListener('click', function () {

@@ -53,8 +53,16 @@ def main():
             'tags': [],
             'pinned': False,
         })
+    pub_path = os.path.join(DIST, 'api', 'published.json')
+    if os.path.exists(pub_path) and os.path.getsize(pub_path) > 0:
+        # 已存在发布数据时保留它（线上由管理员在后台「发布到前台」维护，构建不得覆盖）
+        old = json.load(open(pub_path, encoding='utf-8'))
+        print('built: public=%d bytes, admin=%d bytes, published=kept %d items' % (
+            len(public.encode('utf-8')), len(src.encode('utf-8')), len(old.get('items') or [])
+        ))
+        return
     payload = {'items': items, 'cats': None, 'home': None, 'at': 0}
-    open(os.path.join(DIST, 'api', 'published.json'), 'w', encoding='utf-8').write(
+    open(pub_path, 'w', encoding='utf-8').write(
         json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
     )
     print('built: public=%d bytes, admin=%d bytes, published=%d items' % (

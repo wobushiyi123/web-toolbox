@@ -68,6 +68,7 @@ const server = http.createServer((req, res) => {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       const tmp = DATA_FILE + '.tmp';
       try {
+        if (fs.existsSync(DATA_FILE)) fs.copyFileSync(DATA_FILE, DATA_FILE + '.bak');
         fs.writeFileSync(tmp, JSON.stringify(clean), 'utf8');
         fs.renameSync(tmp, DATA_FILE);
       } catch (e) {

@@ -3764,6 +3764,18 @@
         .then(function (d) { applyPublished(d); })
         .catch(function () {})
         .then(function () { render(); });
+    } else if (!localStorage.getItem(ITEMS_KEY)) {
+      // 当前浏览器还没有本地清单时，以线上已发布的整理数据为初始数据（避免回到内置默认清单）
+      fetch('/api/published.json', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!applyPublished(d)) return;
+          commitItems(items);
+          saveCats();
+          if (Array.isArray(d.home)) saveHomeIds(d.home);
+        })
+        .catch(function () {})
+        .then(function () { render(); });
     } else {
       render();
     }

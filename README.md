@@ -63,3 +63,9 @@ nginx -t && systemctl reload nginx
 ## 数据来源
 
 Chrome 书签导出、Edge 收藏夹导出、知乎「好用到爆的网站」保存页、虫部落帖（thread-25501 / thread-25016 RSS 源），以及手动补充的若干站点。已去重、清洗标题、补品牌名与中文描述并归类。
+
+## 数据安全说明（2026-12-29 修复）
+- 线上真实数据以 `/var/lib/toolbox/published.json` 为准（当前 `backups/published-2026-12-29.json` 有备份：847 工具 / 20 顶层分类 / 15 常用）。
+- `build.py` 已改为不覆盖已有的 `dist/api/published.json`，避免重新构建/部署把线上整理好的分类与工具冲成内置初始清单。
+- `server.js` 每次收到 `/api/publish` 前自动把旧文件备份为 `published.json.bak`。
+- 后台首次在无本地缓存的浏览器打开时，会自动拉取 `/api/published.json` 作为初始清单，不再回退到内置 1022 条默认清单。

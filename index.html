@@ -292,6 +292,11 @@
     font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums;
     font-weight: 500; padding-top: 3px;
   }
+  .group-sort-tip {
+    font-size: 11px; font-weight: 500; color: var(--accent-text);
+    background: var(--accent-soft); padding: 2px 9px; border-radius: 999px;
+    margin-top: 2px; white-space: nowrap;
+  }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 
@@ -554,6 +559,11 @@
     display: inline-block; margin-top: 6px; padding: 1px 8px; border-radius: 999px;
     background: var(--fill); color: var(--text-3); font-size: 10.5px; font-weight: 500;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6;
+  }
+  .card .use-badge {
+    display: inline-block; margin-top: 6px; margin-right: 6px; padding: 1px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent-text); font-size: 10.5px; font-weight: 600;
+    font-variant-numeric: tabular-nums; line-height: 1.6; white-space: nowrap;
   }
   .home-hint { margin: 22px auto 0; max-width: 680px; text-align: center; font-size: 12px; color: var(--text-3); line-height: 1.7; }
 
@@ -2417,6 +2427,18 @@
     }
     return out;
   }
+  // 分类内动态排名：打开次数降序 → 最近打开降序 → 置顶优先 → 清单原顺序
+  function byUsage(arr) {
+    return (arr || []).map(function (it, i) {
+      var u = usage[it.id] || {};
+      return { it: it, i: i, c: u.c || 0, t: u.t || 0 };
+    }).sort(function (a, b) {
+      return (b.c - a.c) || (b.t - a.t) || ((b.it.pinned ? 1 : 0) - (a.it.pinned ? 1 : 0)) || (a.i - b.i);
+    }).map(function (x) { return x.it; });
+  }
+  function openCount(id) {
+    return (usage[id] && usage[id].c) || 0;
+  }
   function usedCount() {
     var map = {};
     items.forEach(function (it) { map[it.id] = it; });
@@ -2833,6 +2855,11 @@
     var main = el('div', 'card-main');
     main.append(el('div', 'card-title', item.name));
     if (item.desc) main.append(el('div', 'card-desc', item.desc));
+    if (opts.showUsage && openCount(item.id) > 0) {
+      var badge = el('span', 'use-badge', '打开 ' + openCount(item.id) + ' 次');
+      badge.title = '按打开频次动态排名';
+      main.append(badge);
+    }
     if (opts.showCat) main.append(el('span', 'card-cat', catPath(item.category)));
     card.append(main);
 
@@ -2919,9 +2946,9 @@
     link.setAttribute('aria-label', item.name + '（在新标签页打开）');
     link.addEventListener('click', function () {
       recordOpen(item.id);
-      // 延后一帧再刷新“最近打开”，避免在跳转前把被点击的链接移出 DOM
+      // 延后一帧再按新频次重排，避免在跳转前把被点击的链接移出 DOM
       setTimeout(function () {
-        if ((state.category === HOME || state.category === ALL) && !state.query.trim() && !document.querySelector('dialog[open]')) renderContent();
+        if (!state.query.trim() && !document.querySelector('dialog[open]')) renderContent();
       }, 0);
     });
     card.append(link);
@@ -2995,34 +3022,37 @@
     if (cat !== ALL) {
       var subs = subtreeNames(cat);
       if (subs.length === 1) {
-        groups.push([catPath(cat), list, '']);
+        groups.push([catPath(cat), byUsage(list), '', true]);
       } else {
         subs.forEach(function (nm) {
           var arr = list.filter(function (it) { return it.category === nm; });
-          if (arr.length) groups.push([catPath(nm), arr, '']);
+          if (arr.length) groups.push([catPath(nm), byUsage(arr), '', true]);
         });
       }
     } else {
       if (!tokens.length) {
         // 「全部」视图的快捷分组（置顶 / 最近打开）：只做快捷入口，分类分组里仍保留原条目
         var pinned = list.filter(function (it) { return it.pinned; });
-        if (pinned.length) groups.push(['置顶', pinned, '']);
+        if (pinned.length) groups.push(['置顶', pinned, '', false]);
         var recent = recentItems(8).filter(function (it) { return !it.pinned; });
-        if (recent.length) groups.push(['最近打开', recent, 'clear']);
+        if (recent.length) groups.push(['最近打开', recent, 'clear', false]);
       }
       catNames().forEach(function (nm) {
         var arr = list.filter(function (it) { return it.category === nm; });
-        if (arr.length) groups.push([catPath(nm), arr, '']);
+        if (arr.length) groups.push([catPath(nm), byUsage(arr), '', true]);
       });
     }
 
-    groups.forEach(function (g) { contentEl.append(buildGroup(g[0], g[1], g[2])); });
+    groups.forEach(function (g) { contentEl.append(buildGroup(g[0], g[1], g[2], g[3])); });
   }
 
-  function buildGroup(title, arr, kind) {
+  function buildGroup(title, arr, kind, byFreq) {
     var section = el('section', 'group' + (kind === 'clear' ? ' is-shortcut' : ''));
     var head = el('div', 'group-head');
     head.append(el('h2', 'group-title', title), el('span', 'group-count', String(arr.length)));
+    if (byFreq && arr.some(function (it) { return openCount(it.id) > 0; })) {
+      head.append(el('span', 'group-sort-tip', '按打开频次排序'));
+    }
     if (kind === 'clear') {
       var clearBtn = el('button', 'group-action', '清空记录');
       clearBtn.type = 'button';
@@ -3035,7 +3065,7 @@
       head.append(clearBtn);
     }
     var grid = el('div', 'grid');
-    arr.forEach(function (it) { grid.append(createCard(it)); });
+    arr.forEach(function (it) { grid.append(createCard(it, { showUsage: !!byFreq })); });
     section.append(head, grid);
     return section;
   }

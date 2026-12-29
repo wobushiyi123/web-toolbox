@@ -540,7 +540,7 @@
   }
   .home-sub { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.6; }
   .home-more {
-    display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; height: 30px; padding: 0 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 30px; padding: 0 14px;
     border: 0; border-radius: 980px; background: var(--fill); color: var(--text); font-size: 12.5px; font-weight: 500;
     transition: background .16s ease;
   }
@@ -2508,7 +2508,7 @@
     [{ key: HOME, label: '常用', count: top.length }, { key: ALL, label: ALL, count: items.length }].forEach(function (s) {
       var b = el('button', 'cat-btn' + (state.category === s.key ? ' active' : ''));
       b.type = 'button';
-      b.append(el('span', 'cat-name', s.label), el('span', 'cat-count', String(s.count)));
+      b.append(el('span', 'cat-name', s.label));
       b.addEventListener('mouseenter', function () { schedulePreview(b, s.key); });
       b.addEventListener('mouseleave', scheduleHidePreview);
       b.addEventListener('click', function () {
@@ -2558,7 +2558,6 @@
         b.append(arrow);
       }
 
-      b.append(el('span', 'cat-count', String(countForCat(name))));
       b.title = hasChildren(name) ? '点击展开/收起并查看「' + name + '」' : '查看「' + name + '」';
       b.addEventListener('mouseenter', function () { schedulePreview(b, name); });
       b.addEventListener('mouseleave', scheduleHidePreview);
@@ -3074,8 +3073,7 @@
     var top = homeItems();
     var section = el('section', 'group home-hero');
     var head = el('div', 'home-head');
-    var title = el('h2', 'home-title');
-    title.append(document.createTextNode('我的常用'), el('span', 'top-badge', top.length + ' 个'));
+    var title = el('h2', 'home-title', '我的常用');
     head.append(title);
     head.append(el('p', 'home-sub', '只展示你手动选定的工具，按自定义顺序排列 · 不再按打开次数自动顶替'));
     var actions = el('div', 'home-actions');
